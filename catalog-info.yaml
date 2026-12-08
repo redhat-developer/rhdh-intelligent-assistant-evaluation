@@ -1,0 +1,14 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: rhdh-intelligent-assistant-evaluation
+  title: RHDH Intelligent Assistant Evaluation
+  description: Evaluation suite for the Intelligent Assistant integration.
+  annotations:
+    github.com/project-slug: redhat-developer/rhdh-intelligent-assistant-evaluation
+    backstage.io/source-location: url:https://github.com/redhat-developer/rhdh-intelligent-assistant-evaluation/
+spec:
+  type: test-tooling
+  lifecycle: production
+  owner: group:default/rhdh-ai
+  system: rhdh-engineering
