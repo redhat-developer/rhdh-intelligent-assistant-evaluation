@@ -1,0 +1,193 @@
+# Troubleshoot
+
+## Troubleshoot user access and authentication issues to restore user entry
+
+### Troubleshoot user access and authentication issues to restore user entry
+
+Resolve authentication and configuration issues that prevent users from accessing the platform.
+
+### Troubleshoot authentication issues
+
+#### Troubleshoot authentication issues
+
+Learn how to troubleshoot common authentication issues.
+
+#### Reduce the size of issued tokens
+
+If user identity tokens grow large and cause HTTP errors, you can use the omitIdentityTokenOwnershipClaim flag to remove the ent claim from the JWT payload and reduce token size.
+
+* In the app-config.yaml file, set omitIdentityTokenOwnershipClaim to true as follows:
+
+```yaml
+auth:
+  omitIdentityTokenOwnershipClaim: true
+```
+
+
+#### Troubleshoot unexpected session expiration
+
+If sessions expire sooner than expected, check the following settings.
+The mechanism with the shortest timeout takes effect first.
+
+1. Check the Identity Provider (IdP) session timeout: the IdP might have a shorter session lifetime than Developer Hub.
+2. Check the sessionDuration parameter for your authentication provider.
+3. Check the AutoLogout idleTimeoutMinutes setting, if auto-logout is enabled.
+
+* Configure session management
+
+#### Troubleshoot missing session expiration warning
+
+If users receive no warning before their session expires, auto-logout might not be enabled.
+Without auto-logout, sessions expire silently based on sessionDuration or IdP settings.
+
+* To enable pre-expiration warnings, configure the auth.autologout settings in your app-config.yaml file.
+
+* Enable auto-logout for inactive users
+
+#### Troubleshoot missing login redirect after session expiration
+
+If users are not redirected to the login page after their session expires, verify the following.
+
+1. Verify that your Developer Hub version includes the upstream session expiration fix.
+2. Verify that your authentication provider is correctly configured with valid metadataUrl, clientId, and clientSecret settings.
+
+#### Troubleshoot login failed errors
+
+When a user cannot sign in to Developer Hub, the sign-in page displays a "Login failed" error message, or, if no authentication provider is available, a descriptive error on the sign-in page itself.
+The following sections describe common login errors and their solutions.
+
+##### Login failed: unable to resolve user identity
+
+
+```
+Login failed; caused by Error: Failed to sign-in, unable to resolve user identity. Please verify that your catalog contains the expected User entities that would match your configured sign-in resolver.
+```
+
+
+This error indicates that the user signing in does not match a user entity in the Developer Hub software catalog.
+
+To resolve this issue:
+
+1. Check that the corresponding catalog provider plugin is set up correctly and is successfully syncing users and groups into the catalog.
+
+In the backend logs, look for a successful synchronization message such as:
+
+```
+catalog info Read 114 GitHub users and 22 GitHub groups in 3.4 seconds. Committing...
+catalog info Committed 114 GitHub users and 22 GitHub groups in 0.0 seconds.
+```
+
+2. If users and groups have been ingested into the catalog, verify that the sign-in resolver used (default or configured) matches the correct user attributes.
+3. Optionally, use guest login to look into the user entity in the catalog and verify the attributes.
+
+##### Login failed: provider not configured to support sign-in
+
+
+```
+Login failed; caused by Error: The <providerId> provider is not configured to support sign-in.
+```
+
+
+This error indicates that the authentication provider is configured as an auxiliary provider, not for primary sign-in.
+
+The disableIdentityResolution setting is removed in Developer Hub 2.1.
+To configure a provider as an auxiliary provider instead of a primary sign-in provider, set signIn.resolvers to an empty array for that provider in your app-config.yaml file.
+Without an explicit empty array, the provider&#8217;s default resolver still applies.
+
+To resolve this issue:
+
+* In your app-config.yaml file, ensure that signIn.resolvers is configured for your primary sign-in authentication provider.
+
+##### Login failed: authentication provider is not registered
+
+If a provider is configured under auth.providers in your app-config.yaml file but its dynamic plugin is not installed or is disabled, Developer Hub does not register the provider.
+Users cannot sign in with that provider, even though it appears in your configuration.
+
+To resolve this issue:
+
+* Install the authentication provider dynamic plugin for the provider, and set enabled to true for its package in your dynamic-plugins.yaml file.
+* Restart the Developer Hub application to apply the changes.
+
+##### Login failed: user profile does not contain an email
+
+
+```
+Login failed, user profile does not contain an email
+```
+
+
+This error indicates that the authentication client does not have permission to read the user&#8217;s email from the identity provider.
+
+To resolve this issue:
+
+* Grant the necessary email-reading permissions to the authentication client in the identity provider.
+* Or, use a sign-in resolver that does not rely on email, such as preferredUsernameMatchingUserEntityName instead of emailMatchingUserEntityProfileEmail.
+
+##### Login failed: no authentication provider available
+
+In previous releases, if no authentication provider was configured or resolvable, the sign-in page silently fell back to GitHub or the guest user.
+In Developer Hub 2.1, this fallback is removed.
+If no provider is configured under auth.providers, or none of the configured providers can be resolved, the sign-in page displays a descriptive error instead.
+
+To resolve this issue:
+
+* Configure at least one authentication provider under auth.providers in your app-config.yaml file, install its dynamic plugin, and enable it in your dynamic-plugins.yaml file.
+
+#### Troubleshoot catalog provider errors
+
+Catalog provider plugins can fail to ingest users and groups into the Developer Hub software catalog.
+The following sections describe common catalog provider errors visible in the backend logs and their solutions.
+
+##### LDAP: Malformed entity envelope
+
+
+```
+LdapOrgEntityProvider:default refresh failed, TypeError: Malformed entity envelope, TypeError: /metadata/name must NOT have fewer than 1 characters - limit: 1
+```
+
+
+This error occurs when a user being ingested from LDAP has no value for the name field, which is mapped to the uid LDAP attribute by default.
+
+To resolve this issue:
+
+* Add a filter to the LDAP users configuration to exclude users without a uid:
+
+```yaml
+catalog:
+  providers:
+    ldapOrg:
+      default:
+        users:
+          - dn: OU=Users,DC=example,DC=com
+            options:
+              filter: (uid=*)
+```
+
+
+For more information about LDAP user filters, see Enable user provisioning with LDAP.
+
+##### GitHub: API rate limit exceeded
+
+
+```
+GithubMultiOrgEntityProvider:default refresh failed, HttpError: API rate limit exceeded
+```
+
+
+This error occurs when Developer Hub makes unauthenticated API calls to GitHub, which are limited to 60 requests per hour.
+Authenticated requests using a GitHub App get up to 5,000 requests per hour.
+
+To resolve this issue:
+
+* Verify that the integrations.github section is configured in your app-config.yaml file with valid GitHub App credentials.
+For more information, see Import users and groups from GitHub.
+
+##### GitLab: API rate limit exceeded
+
+This error occurs when Developer Hub makes unauthenticated API calls to GitLab, which are subject to rate limits.
+
+To resolve this issue:
+
+* Verify that the integrations.gitlab section is configured in your app-config.yaml file with a valid GitLab personal access token.
+For more information, see Import users and groups from GitLab.
+

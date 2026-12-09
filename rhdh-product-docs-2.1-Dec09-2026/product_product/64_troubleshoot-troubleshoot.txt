@@ -1,0 +1,10 @@
+# Troubleshoot
+
+## Troubleshoot
+
+Diagnose and resolve common issues with authentication, configuration, deployments, and integrations to maintain platform availability.
+
+### Additional resources
+
+* Collect diagnostic data to troubleshoot platform issues
+

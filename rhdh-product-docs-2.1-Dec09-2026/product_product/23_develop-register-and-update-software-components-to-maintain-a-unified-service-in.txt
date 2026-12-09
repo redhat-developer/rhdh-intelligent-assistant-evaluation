@@ -1,0 +1,290 @@
+# Develop
+
+## Register and update software components to maintain a unified service inventory
+
+### Register and update software components to maintain a unified service inventory
+
+The Red Hat Developer Hub Software Catalog is a centralized system that gives you visibility into all the software across your ecosystem, including services, websites, libraries, and data pipelines.
+
+The metadata for the components in your Software Catalog is stored as YAML files that live alongside your code in your version control system. The version control repositories can include one or many metadata files. Software Catalog organizes items as entities, which include Components, Resources, and APIs, and other related types. Each entity includes associated metadata such as its owner, type, and other relevant details.
+
+By storing metadata in YAML files alongside the code, you allow Red Hat Developer Hub to process and display this information through a clear, visual interface. With the Software Catalog, you can manage and maintain your software, stay aware of all software available in your ecosystem, and take ownership of your services and tools.
+
+The Overview page for a component provides key information such as links to the source code, documentation, dependencies, and ownership details. You can customize this page with plugins to suit specific needs.
+
+### Manage your software components
+
+#### Manage your software components
+
+The Red Hat Developer Hub Software Catalog is a centralized system that gives you visibility into all the software across your ecosystem, including services, websites, libraries, and data pipelines.
+
+The metadata for the components in your Software Catalog is stored as YAML files that live alongside your code in your version control system. The version control repositories can include one or many metadata files. Software Catalog organizes items as entities, which include Components, Resources, and APIs, and other related types. Each entity includes associated metadata such as its owner, type, and other relevant details.
+
+By storing metadata in YAML files alongside the code, you allow Red Hat Developer Hub to process and display this information through a clear, visual interface. With the Software Catalog, you can manage and maintain your software, stay aware of all software available in your ecosystem, and take ownership of your services and tools.
+
+The Overview page for a component provides key information such as links to the source code, documentation, dependencies, and ownership details. You can customize this page with plugins to suit specific needs.
+
+#### Register new software components
+
+##### Register new software components
+
+You can add new components to your Red Hat Developer Hub catalog by either generating new components from software templates or registering existing repositories manually.
+
+##### Create new components in your Red Hat Developer Hub instance
+
+You can create new components in the Software Catalog in your RHDH instance. Red Hat Developer Hub automatically registers all components that developers or platform engineers create using Templates in the Software Catalog.
+
+* You have installed and configured the Red Hat Developer Hub instance.
+* If RBAC is enabled, you have a role with the following permissions: catalog.entity.create, scaffolder.template.parameter.read, scaffolder.template.step.read, scaffolder.task.create.
+
+1. In your Red Hat Developer Hub navigation menu, click Catalog.
+2. On the Catalog page, click Self-service.
+
+##### Register components manually in your RHDH instance
+
+To manually register components in your RHDH instance, create a catalog-info.yaml file and register it with your Red Hat Developer Hub instance.
+
+* You have installed and configured the Red Hat Developer Hub instance.
+* If RBAC is enabled, you have a role with the following permissions: catalog.entity.create, catalog.location.create.
+
+1. In the root directory of your software project, create a file named catalog-info.yaml.
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+    name: _<your_software_component>_
+    description: _<software_component_brief_description>_
+    tags:
+         - example
+         - service
+    annotations:
+         github.com/project-slug: _<repo_link_of_your_component_to_register>_
+spec:
+    type: _<your_service>_
+    owner: _<your_team_name>_
+    lifecycle: _<your_lifecycle>_
+```
+
+2. Commit the catalog-info.yaml file to the root of your project source code repository.
+3. In your Red Hat Developer Hub navigation menu, go to Catalog > Self-service.
+4. On the Self-service page, click Register Existing Component.
+5. On the Register an existing component page, enter the full URL of the catalog-info.yaml file in your repository. For example: Artist lookup component.
+6. Complete the wizard instructions.
+
+* Your software component is listed in the Software Catalog. You can view its details and ensure all the metadata is accurate.
+
+##### Add new components to your Red Hat Developer Hub instance
+
+You can add new components to expand your Developer Hub Software Catalog by registering them manually, creating them from Software Templates, or using bulk import.
+
+* You have installed and configured the Red Hat Developer Hub instance.
+* If RBAC is enabled, you have a role with the following permissions: catalog.entity.create, catalog.location.create, bulk.import.
+
+* Add components to your RHDH instance using the following methods:
+* Register components manually using the GUI or by using your app-config.yaml with the required permissions.
+* Create new components by using Software Templates.
+* Use the bulk import plugin with the required permissions. For more information, see Bulk importing GitHub repositories.
+
+#### Update existing components in your Red Hat Developer Hub catalog
+
+You can update components in the Software Catalog in your Red Hat Developer Hub instance.
+
+* You have installed and configured the Red Hat Developer Hub instance.
+* If RBAC is enabled, you have a role with the following permission: catalog.entity.refresh.
+
+1. In your Red Hat Developer Hub navigation menu, click Catalog.
+2. Find the software component that you want to edit, under Actions, click the Edit icon.
+
+[NOTE]
+----
+This action redirects you to the YAML file on GitHub.
+----
+3. On your remote repository UI, update your YAML file.
+
+[NOTE]
+----
+After you merge your changes, the updated metadata in the Software Catalog is displayed after some time.
+----
+
+#### Find components by Kind in the Red Hat Developer Hub catalog
+
+Filter the Software Catalog to display components by their type, such as Component, API, or Template.
+
+* You are logged in to the RHDH instance.
+
+1. In your Red Hat Developer Hub navigation menu, click Catalog.
+2. On the Catalog page, click the Kind drop-down list.
+3. Select the Kind you want to filter by, such as Component, API, or Template.
+
+[NOTE]
+----
+The available filter lists change based on the Kind you select, showing options relevant to that entity type.
+----
+
+* The Catalog updates to list only the components matching the selected Kind.
+
+#### Filter components by text in the Red Hat Developer Hub catalog
+
+Search and filter components by text in the Software Catalog to quickly locate specific services, libraries, or other entities.
+
+1. In your Red Hat Developer Hub navigation menu, click Catalog.
+2. In the Search field, enter a component name, description, or keyword that you are looking for.
+
+* The Catalog list updates to display only components matching your search criteria.
+
+#### Review the YAML configuration of your Red Hat Developer Hub Software Catalog
+
+You can view the Software Catalog YAML file in your Red Hat Developer Hub instance to review the metadata for the components in your Software Catalog.
+
+1. In your Red Hat Developer Hub navigation menu, click Catalog.
+2. Find the software component that you want to view, under Actions, click the View icon.
+
+[NOTE]
+----
+These steps redirect you to the YAML file on your remote repository.
+----
+
+#### Star key components in the Software Catalog
+
+You can add commonly used components to the Your Starred Entities card for quick access.
+
+1. In the Red Hat Developer Hub navigation menu, select Catalog.
+2. Locate the components you want to add as a favorite.
+3. In the Actions column for that component, click the Add to favorites (star) icon.
+
+* Navigate to the Home page and verify that the Your Starred Entities card lists the component.
+
+### Define software components in the catalog
+
+Populate your software catalog by creating and configuring a YAML descriptor file that defines your application or service.
+
+* You have access to a Git repository to host your catalog files.
+
+1. Create a YAML file named catalog-info.yaml in the root directory of your repository.
+2. Add the following component configuration to the file:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: example-service
+spec:
+  type: service
+  lifecycle: production
+  owner: group:example-team
+```
+
+3. Save and commit the file to your Git repository.
+
+* Navigate to the Catalog page in the UI, filter by Component, and verify your service is visible.
+
+### Define APIs in the catalog
+
+Expose your interfaces for consumption within the hub by registering an API entity.
+
+1. Create a YAML file named catalog-info.yaml in your repository.
+2. Add the following API schema configuration to the file:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: example-api
+spec:
+  type: openapi
+  lifecycle: production
+  owner: group:example-team
+  definition: |
+    openapi: "3.0.0"
+    info:
+      title: Example API
+      version: "1.0.0"
+    paths: {}
+```
+
+3. Save and commit the file to your Git repository.
+
+* Navigate to the Catalog page in the UI, filter by API, and verify your endpoint definition is visible.
+
+### Define resources in the catalog
+
+Track infrastructure dependencies by creating a YAML descriptor file to register a resource entity in the software catalog.
+
+* You have an active {product-title} instance.
+* You have access to a Git repository to host your catalog descriptor files.
+
+1. Create a YAML file named catalog-info.yaml in your project or infrastructure repository directory.
+2. Add the following resource configuration to the file:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: example-database
+spec:
+  type: database
+  owner: group:example-team
+```
+
+3. Save the file and commit it to your Git repository.
+
+1. Log in to your {product-title} instance web console.
+2. Navigate to the Catalog page using the left sidebar menu.
+3. Locate the Filters panel on the left side of the catalog view and click Resource.
+4. Confirm that your newly defined resource appears in the filtered list.
+
+### Define locations in the catalog
+
+Import multiple entity descriptors into the software catalog by creating a YAML descriptor file that defines a location entity.
+
+* You have an active {product-title} instance.
+* You have access to a Git repository to host your catalog descriptor files.
+
+1. Create a YAML file named catalog-info.yaml in your centralized repository folder.
+2. Add the location configuration to the file, using the spec.targets array to point to your individual target configurations:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: example-location
+spec:
+  type: url
+  targets:
+    - https://github.com/example-org/example-repo/blob/main/catalog-info.yaml
+```
+
+3. Save the file and commit it to your Git repository.
+
+1. Log in to your {product-title} instance web console.
+2. Navigate to the Catalog page using the left sidebar menu.
+3. Locate the Filters panel on the left side of the catalog view and click Location.
+4. Confirm that your newly defined location entity appears in the list and that the target data components are successfully discovered without validation errors.
+
+### Catalog entity descriptor reference
+
+Use these reference tables to identify required YAML attributes and mandatory fields for registering components in the Red Hat Developer Hub catalog.
+
+#### Mandatory fields for catalog entities
+
+The following table lists the fields required for each entity kind supported by {product-title}. If you do not provide a mandatory field, the catalog processor fails to validate the entity and throws a TypeError.
+
+#### Mandatory fields by entity kind
+
+
+
+#### Conditional UI behavior for component entities
+
+The visibility of navigation tabs in the {product-title} interface is determined by the spec.type attribute or specific metadata annotations within the component descriptor.
+
+#### Component UI behavior mapping
+
+
+
+
+[NOTE]
+----
+For the Docs tab to successfully render technical documentation, the TechDocs plugin must be configured correctly in your instance.
+----
+

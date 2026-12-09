@@ -1,0 +1,6 @@
+# Configure
+
+## Configure
+
+Configure Red Hat Developer Hub to meet your infrastructure requirements, customize the user interface to reflect your organizational branding, and set up language localization for global accessibility.
+

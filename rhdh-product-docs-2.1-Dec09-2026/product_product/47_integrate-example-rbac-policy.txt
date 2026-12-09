@@ -1,0 +1,17 @@
+# Integrate
+
+## Example RBAC policy
+
+The following example grants a team full access to all Developer Hub Intelligent Assistant AI features:
+
+
+```text
+p, role:default/<team>, intelligent-assistant.chat, use, allow
+p, role:default/<team>, intelligent-assistant.notebooks, use, allow
+p, role:default/<team>, intelligent-assistant.mcp.tools, use, allow
+p, role:default/<team>, intelligent-assistant.skills, use, allow
+```
+
+
+To grant access to a subset of features, include permissions for only those features.
+

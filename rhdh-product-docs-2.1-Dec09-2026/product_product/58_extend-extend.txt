@@ -1,0 +1,6 @@
+# Extend
+
+## Extend
+
+Add new capabilities to Red Hat Developer Hub by installing, configuring, and developing dynamic plugins without rebuilding or restarting the core platform. Dynamic plugins enable teams to tailor the developer portal to specific organizational workflows while maintaining upgrade compatibility.
+

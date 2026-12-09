@@ -1,0 +1,108 @@
+# Extend
+
+## Manage containerized plugins securely by migrating to OCI artifacts
+
+### Manage containerized plugins securely by migrating to OCI artifacts
+
+Migrate community and custom plugins to OCI artifact registries for improved security, versioning, and distribution. OCI-based plugin management replaces direct NPM registry access with container-native workflows that align with enterprise supply chain requirements.
+
+### Migrate community plugins to the GitHub Container Registry
+
+#### Migrate community plugins to the GitHub Container Registry
+
+Migrate community plugins from NPM registries to the GitHub Container Registry (GHCR) for OCI-based distribution. Container registry hosting enables consistent versioning and access control aligned with your existing container image workflows.
+
+#### Update deployment configurations for OCI registry container images
+
+Use this procedure to load a dynamic plugin from an OCI image into Red Hat Developer Hub.
+
+* You packaged the custom plugin as a dynamic plugin in an OCI image.
+
+For more information about packaging a custom plugin, see .
+
+1. To retrieve plugins from an authenticated registry, such as a private repository, complete the following steps:
+
+[NOTE]
+----
+If your OCI image is stored in a public registry, you can skip this step.
+----
+1. Log in to the container image registry.
+
+```yaml
+podman login <registry>
+```
+
+2. Verify the content of the auth.json file created after the login.
+
+```yaml
+cat ${XDG_RUNTIME_DIR:-~/.config}/containers/auth.json
+```
+
+3. Create a secret file using the following example:
+
+```yaml
+oc create secret generic _<secret_name>_ --from-file=auth.json=${XDG_RUNTIME_DIR:-~/.config}/containers/auth.json 1
+```
+
+* For an Operator-based deployment, replace <secret_name> with dynamic-plugins-registry-auth.
+* For a Helm-based deployment, replace <secret_name> with <Helm_release_name>-dynamic-plugins-registry-auth.
+2. Define the plugin with the oci:// prefix by using one of the following formats in your dynamic-plugins.yaml file:
+Standard definition:: Use the format oci://<image_name>:<tag>, as shown in the following example. The installation program automatically extracts the plugin path from the image metadata.
+
+Example configuration in dynamic-plugins.yaml file:
+
+```yaml
+plugins:
+  - disabled: false
+    package: oci://quay.io/example/image:v1.0.0
+```
+
+
+[NOTE]
+----
+You must package images with the @red-hat-developer-hub/cli to ensure the system applies the io.backstage.dynamic-packages annotation.
+You must define exactly one plugin from that OCI image in the configuration files. The system returns an error if the configuration files contain many plugins or no matching plugins.
+----
+Using image digests:: To perform an integrity check, use the image digest in place of the tag in the dynamic-plugins.yaml file as shown in the following example:
+
+Example configuration in dynamic-plugins.yaml file:
+
+```yaml
+plugins:
+  - disabled: false
+    package: oci://quay.io/example/image@sha256:28036abec4dffc714394e4ee433f16a59493db8017795049c831be41c02eb5dc
+```
+
+Using version inheritance:: To inherit a version from a base configuration file, for example, dynamic-plugins.default.yaml, use the {{inherit}} placeholder to inherit the v0.0.2 tag, as shown in the following example:
+
+Example configuration in dynamic-plugins.default.yaml file:
+
+```yaml
+plugins:
+  - disabled: false
+    package: oci://quay.io/example/image:v0.0.2
+```
+
+
+Example configuration in dynamic-plugins.yaml file:
+
+```yaml
+includes:
+  - dynamic-plugins.default.yaml
+plugins:
+  - disabled: false
+    package: oci://quay.io/example/image:{{inherit}}
+```
+
+
+[NOTE]
+----
+An error occurs if you use {{inherit}} in the includes file itself or if no matching plugin key exists in the base configuration.
+----
+
+[IMPORTANT]
+----
+When you use the {{inherit}} tag, z-stream updates automatically update the plugin to the latest version from the base configuration. If a plugin update causes issues, you can pin the plugin to a specific version. For more information, see Roll back a dynamic plugin to a previous version.
+----
+3. To apply the changes, restart the RHDH application.
+

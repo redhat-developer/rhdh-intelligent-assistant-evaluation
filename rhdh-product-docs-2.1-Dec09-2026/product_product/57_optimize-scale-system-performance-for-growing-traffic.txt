@@ -1,0 +1,277 @@
+# Optimize
+
+## Scale system performance for growing traffic
+
+### Scale system performance for growing traffic
+
+Prepare your Red Hat Developer Hub deployment to handle increasing user demand by planning high availability architecture, configuring redundant backend replicas, and caching dynamic plugins to reduce startup time.
+
+### Plan production scaling using high availability architecture
+
+Achieving high availability in Red Hat Developer Hub requires implementing redundancy and failover for both the backend service and its data dependencies. This is accomplished through horizontal scaling, database replication, and shared caching to ensure continuous operation during component failures.
+
+#### Deploy multiple stateless instances
+
+Achieving high availability in Red Hat Developer Hub requires implementing redundancy and failover for both the backend service and its data dependencies.
+This is accomplished through horizontal scaling, database replication, and shared caching to ensure continuous operation during component failures.
+
+##### Deploy multiple stateless instances
+
+RHDH backend uses a stateless design to support horizontal scaling. PostgreSQL stores persistent data and the database manages sessions, allowing multiple backend instances to serve any request simultaneously. To improve performance, you can configure an optional logical cache by using Redis.
+
+To maintain backend availability, observe the following architectural requirements:
+
+Deploy multiple backend instances:: Run at least two backend instances for basic HA.
+Configure a load balancer:: Use platform-provided load balancing, such as OpenShift Routes, Kubernetes Ingress, or cloud provider load balancers.
+Enable health checks:: Configure the load balancer to probe backend health and remove failed instances from rotation.
+Disable session affinity (sticky sessions):: Database-backed sessions allow any instance to serve any request.
+
+##### Implement database HA
+
+RHDH operations rely on PostgreSQL for persistence. A database outage renders the deployment non-functional until the database is restored. For production deployments, you must configure PostgreSQL with high availability (primary-replica replication) to minimize downtime.
+
+
+[IMPORTANT]
+----
+If you use catalog providers exclusively, the database acts as an indexed cache. You do not require disaster recovery backups because you can repopulate catalog data from external sources of truth, such as Git repositories, CI/CD platforms, and monitoring tools.
+----
+
+##### Implement cache HA
+
+Configuring Redis as a shared logical cache improves production performance by sharing cached data across multiple backend instances. A shared cache makes sure that all instances access the same processed data, such as rendered TechDocs.
+
+If the logical cache fails, the platform remains functional, but you might experience the following symptoms:
+
+* Slower response times due to cache misses.
+* Increased database load because the backend must fetch data from PostgreSQL.
+* No impact on authentication or core functionality.
+
+For maximum performance stability in production, configure Redis with high availability using Redis Sentinel for small deployments or Redis Cluster for larger deployments.
+
+### Configure high availability to maintain performance
+
+Configure high availability to ensure continuous service accessibility by eliminating single points of failure through redundancy and failover mechanisms.
+
+Red Hat Developer Hub supports HA deployments on the following platforms:
+
+* Red Hat OpenShift Container Platform
+* Azure Kubernetes Service
+* Elastic Kubernetes Service
+* Google Kubernetes Engine
+
+The HA deployments enable more resilient and reliable service availability across supported environments.
+
+In a single instance deployment, a failure makes the entire service unavailable. Software crashes, hardware issues, or other disruptions can interrupt development workflows and access to key resources.
+
+With HA enabled, you can scale the number of backend replicas to introduce redundancy. This setup ensures that if one pod or component fails, others continue to serve requests without disruption. The built-in load balancer manages ingress traffic and distributes the load across the available pods. Meanwhile, the RHDH backend manages concurrent requests and resolves resource-level conflicts effectively.
+
+As an administrator, you can configure high availability by adjusting replica values in your configuration file:
+
+* If you installed using the Operator, configure the replica values in your Backstage custom resource.
+* If you used the Helm chart, set the replica values in the Helm configuration.
+
+#### Configure with the Operator
+
+Configure high availability for Operator deployments by setting the replicas field to a value greater than 1 in the custom resource.
+
+* In your Backstage custom resource (CR), set replicas to a value greater than 1.
+
+For example, to configure two replicas (one backup instance):
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: <your_yaml_file>
+spec:
+  deployment:
+    patch:
+      spec:
+        replicas: 2
+```
+
+
+#### Configure with the Helm chart
+
+Configure high availability for Helm deployments by setting the replicaCount value to greater than 1 in the Helm configuration file.
+
+* In your Helm chart configuration file, set replicaCount to a value greater than 1.
+
+For example, to configure two replicas (one backup instance):
+
+```yaml
+replicaCount: 2
+```
+
+
+### Configure the dynamic plugins cache
+
+The dynamic plugins cache reduces platform boot time by storing already-installed plugins and skipping redundant downloads when the configuration does not change.
+
+When you enable dynamic plugins cache:
+
+* The system calculates a checksum of each plugin's YAML configuration (excluding pluginConfig).
+* The system stores the checksum in a file named dynamic-plugin-config.hash within the plugin's directory.
+* During boot, if a plugin's package reference matches the earlier installation and the checksum does not change, the system skips the download.
+* The system automatically removes plugins that you disabled since the earlier boot.
+
+
+[NOTE]
+----
+To enable the dynamic plugins cache in RHDH, the plugins directory dynamic-plugins-root must be a persistent volume.
+----
+
+#### Create PVC with Operator
+
+Create a persistent volume claim for the dynamic plugin cache in Operator deployments by replacing the default dynamic-plugins-root volume.
+
+* You have installed Red Hat Developer Hub on OpenShift Container Platform using the Red Hat Developer Hub Operator.
+* You have installed the OpenShift CLI (oc).
+
+1. Create the persistent volume definition and save it to a file, such as pvc.yaml. For example:
+
+```yaml
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: dynamic-plugins-root
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+```
+
+
+[NOTE]
+----
+This example uses ReadWriteOnce as the access mode which prevents many replicas from sharing the PVC across different nodes.
+To run many replicas on different nodes, depending on your storage driver, you must use an access mode such as ReadWriteMany.
+----
+2. To apply this PVC to your cluster, run the following command:
+
+```terminal
+$ oc apply -f pvc.yaml
+```
+
+3. Replace the default dynamic-plugins-root volume with a PVC named dynamic-plugins-root. For example:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+spec:
+  deployment:
+    patch:
+      spec:
+        template:
+          spec:
+            volumes:
+              - $patch: replace
+                name: dynamic-plugins-root
+                persistentVolumeClaim:
+                  claimName: dynamic-plugins-root
+```
+
+
+[NOTE]
+----
+To avoid adding a new volume, you must use the $patch: replace directive.
+----
+
+#### Create PVC with Helm chart
+
+Create a persistent volume claim for the dynamic plugin cache in Helm deployments to persist the cache across pod restarts.
+
+* You have installed Red Hat Developer Hub using the Helm chart.
+* You have installed the OpenShift CLI (oc).
+
+1. Create the persistent volume definition.
+For example:
+
+```yaml
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: dynamic-plugins-root
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+```
+
+
+[NOTE]
+----
+This example uses ReadWriteOnce as the access mode which prevents many replicas from sharing the PVC across different nodes.
+To run many replicas on different nodes, depending on your storage driver, you must use an access mode such as ReadWriteMany.
+----
+2. To apply this PVC to your cluster, run the following command:
+
+```terminal
+$ oc apply -f pvc.yaml
+```
+
+3. Configure the Helm chart to use the PVC by setting the dynamicPlugins.volume.type field to pvc and referencing the claim name:
+
+```yaml
+dynamicPlugins:
+  volume:
+    type: "pvc"
+    pvc:
+      claimName: dynamic-plugins-root
+```
+
+
+[NOTE]
+----
+The Helm chart mounts the dynamic plugins directory automatically. You do not need to define extraVolumes or extraVolumeMounts entries for the cache.
+----
+
+#### Resolve plugin configuration errors
+
+Troubleshoot and resolve configuration errors that prevent dynamic plugins from loading or operating correctly.
+
+* TO DO: Update procedure steps
+
+### Enable the plugin assets cache
+
+Use a Redis cache store to improve Developer Hub performance and reliability by caching plugin assets.
+
+* You have installed Red Hat Developer Hub.
+* You have an active Redis server.
+For more information on setting up an external Redis server, see the official Redis documentation.
+
+1. Enable the Developer Hub cache by defining Redis as the cache store type and entering your Redis server connection URL in your app-config.yaml file.
+app-config.yaml file fragment
+
+```yaml
+backend:
+  cache:
+    store: redis
+    connection: redis://user:pass@cache.example.com:6379
+```
+
+2. Enable the cache for TechDocs by adding the techdocs.cache.ttl setting in your app-config.yaml file.
+This setting specifies how long, in milliseconds, a statically built asset should stay in the cache.
+app-config.yaml file fragment
+
+```yaml
+techdocs:
+  cache:
+    ttl: 3600000
+```
+
+
+[TIP]
+----
+Optionally, enable the cache for unsupported plugins that support this feature.
+See the documentation for each plugin for details.
+----
+
+# Extend
+

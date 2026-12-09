@@ -1,0 +1,634 @@
+# Upgrade
+
+## Upgrade RHDH to apply the latest features and security patches
+
+### Upgrade RHDH to apply the latest features and security patches
+
+Upgrade your Red Hat Developer Hub instance to a later version to apply the latest features, security patches, and bug fixes without disrupting your development teams.
+
+Red Hat Developer Hub supports two upgrade paths depending on your deployment method:
+
+* Operator - An administrator can upgrade the Red Hat Developer Hub Operator by using the OpenShift Container Platform web console. After approval of the install plan, the Operator reconciles the deployment to the new version.
+* Helm chart - You can upgrade by using either the OpenShift Container Platform web console or the Helm CLI. Red Hat Developer Hub supports direct upgrades from any earlier version to the latest release without installing intermediate versions.
+
+Before upgrading, review the release notes for every version between your current release and the target release to identify breaking changes, deprecations, or required migration steps. If your Helm chart deployment uses custom values.yaml files that override default configuration lists, you must manually merge new mandatory defaults before upgrading.
+
+#### Additional resources
+
+* Troubleshoot common upgrade issues
+
+### Assess upgrade risk with the RHDH Upgrade Helper skill
+
+The RHDH Upgrade Helper is a community Claude Code skill in rhdh-users-agent-plugin. It helps platform engineers identify upgrade risks before upgrading a RHDH instance between released versions, including minor (for example, 1.8 to 1.10) and major upgrades.
+
+
+[NOTE]
+----
+The rhdh-users-agent-plugin is a community tool distributed under an open-source license. It does not require a Red Hat subscription.
+----
+
+#### What the skill analyses
+
+When you run the skill with your configuration files and target version, it cross-references your environment against overlay repository metadata, bundled release notes, Backstage changelogs, and known public bug data. The skill identifies the following categories of risk:
+
+Breaking changes in upstream Backstage APIs:: API changes between the current and target Backstage versions that may affect your plugins or backend configuration.
+Configuration drift:: Settings in your app-config.yaml or dynamic plugins configuration that are deprecated, removed, or behave differently in the target version.
+Plugin compatibility issues:: Plugins in your current configuration that are incompatible with, or require updates for, the target RHDH version.
+Known upgrade failure patterns:: Historical upgrade issues surfaced from public RHDH bug data relevant to your version range.
+
+#### What the skill produces
+
+The skill writes a structured, prioritised report to your terminal. The report lists each predicted issue by severity, explains the impact, and describes the action required before upgrading.
+
+When skipping multiple minor versions — for example, upgrading from 1.5 to 1.9 — the skill accumulates predicted issues across all skipped releases into a single report.
+
+#### Validate your configuration using Red Hat Developer Hub Local before upgrading
+
+If you are not already using Red Hat Developer Hub Local (RHDH Local), the skill recommends it as a safe, cluster-free environment for validating your configuration against the target version before upgrading your production instance. RHDH Local uses rhdh-local with Podman Compose and does not require a Kubernetes cluster.
+
+#### Protect secrets when providing configuration files
+
+The skill scans input files for content that appears to contain secrets. Before and during analysis, the skill:
+
+* Warns you if it detects API keys, passwords, tokens, or credentials in configuration files or environment variable exports.
+* Redacts detected secret values from its output if you choose to continue.
+
+Do not provide configuration files that contain secret values to the skill.
+
+### Run the RHDH Upgrade Helper skill
+
+Run the RHDH Upgrade Helper skill to produce a prioritised report of predicted upgrade issues for your Red Hat Developer Hub instance.
+
+* You have Claude Code installed and authenticated.
+* You have cloned or installed the rhdh-users-agent-plugin repository, or you have added the agent plugin to your Claude Code configuration.
+* You have access to your current RHDH configuration files, such as your application configuration YAML, Helm values file, dynamic plugins YAML, or Backstage CR file.
+
+
+[IMPORTANT]
+----
+Do not include API keys, passwords, tokens, or other credentials in any files you provide to the skill. The skill checks for secrets and warns you if it detects content that appears to contain sensitive values, but you must ensure secret values are removed or replaced with placeholders before proceeding.
+----
+
+1. Open a terminal and change to the directory that contains your RHDH configuration files.
+2. Start the upgrade helper as a Claude Code slash command. Provide each configuration file with a separate --config flag. The skill auto-detects the file type from the file content, so Helm values files, app-config files, dynamic plugins files, and Backstage CR files all use the same --config flag:
+
+```terminal
+/rhdh-upgrade-helper \
+  --from <current_version> \
+  --to <target_version> \
+  --config app-config.yaml \
+  --config dynamic-plugins.yaml
+```
+
+
+Replace <current_version> with your installed RHDH version (for example, 1.8) and <target_version> with the version you are upgrading to (for example, 1.10).
+3. Optional: Instead of the slash command, start the skill by describing your upgrade in natural language. Claude Code detects the request and runs the skill. For example:
+* Analyze my values.yaml for upgrading from RHDH 1.8 to 1.10
+* What breaks if I upgrade to RHDH 1.10?
+4. Optional: If your configuration files are collected in a directory, use --config-path to scan all files in that directory at once:
+
+```terminal
+/rhdh-upgrade-helper \
+  --from <current_version> \
+  --to <target_version> \
+  --config-path ./my-configs/
+```
+
+5. Optional: If you have additional individual configuration files relevant to your deployment, provide them by repeating the --config flag:
+
+```terminal
+/rhdh-upgrade-helper \
+  --from 1.5 \
+  --to 1.9 \
+  --config app-config.yaml \
+  --config app-config.production.yaml \
+  --config dynamic-plugins.yaml
+```
+
+6. Optional: To avoid re-entering flags on every run, create a .rhdh-upgrade-helper.yaml file in your working directory and define all inputs there:
+
+```yaml
+from: "1.8"
+to: "1.10"
+configs:
+  - ./values.yaml
+  - ./app-config.yaml
+  - ./dynamic-plugins.yaml
+```
+
+
+When this file is present, run the skill with no flags:
+
+```terminal
+/rhdh-upgrade-helper
+```
+
+
+[NOTE]
+----
+If you run /rhdh-upgrade-helper without passing --config or --config-path flags and without a .rhdh-upgrade-helper.yaml file in the current directory, the skill enters interactive mode and asks intake questions to build an environment profile. Providing configuration files is therefore optional; you can rely on interactive mode if you prefer.
+----
+7. Review the predicted-issues report that the skill writes to your terminal. The report lists each issue in priority order. Address the issues listed before starting the upgrade.
+
+1. The skill produces a prioritised report in your terminal that lists predicted breaking changes, configuration drift, and plugin compatibility issues for your specified upgrade path.
+2. If the skill detects that you are not using Red Hat Developer Hub Local (RHDH Local), it recommends using it to validate your configuration against the target version in a cluster-free environment before upgrading production.
+
+* rhdh-users-agent-plugin on GitHub
+* rhdh-local on GitHub
+
+### RHDH Upgrade Helper skill flags and inputs
+
+The RHDH Upgrade Helper skill accepts command-line flags and an optional configuration file as inputs. The following tables describe the required and optional flags.
+
+#### Required flags
+
+
+
+#### Optional flags
+
+
+
+When you use --from and --to to specify a range that skips multiple minor versions, the skill produces a cumulative report covering all breaking changes, configuration changes, and plugin compatibility issues across every skipped release.
+
+#### Secrets handling
+
+The skill checks all provided input files for content that appears to contain secret values, such as API keys, tokens, or passwords, before processing them. If the skill flags a file, remove or replace the secret values with placeholders and re-run the skill.
+
+
+[IMPORTANT]
+----
+Do not provide configuration files that contain live secret values. The skill warns against including secrets, but you are responsible for ensuring that sensitive data is not present in any files you provide.
+----
+
+### Upgrade the RHDH Operator
+
+If you use the Operator to deploy your Red Hat Developer Hub instance, then an administrator can use the OpenShift Container Platform web console to upgrade the Operator to a later version.
+
+OpenShift Container Platform is currently supported from version 4.19 to 4.22. See also the Red Hat Developer Hub Life Cycle.
+
+
+[IMPORTANT]
+----
+RHDH 2.1 introduces breaking changes that affect Operator-based deployments, including renamed container images, renamed RBAC permissions, and the removal of bundled plugin wrappers. If you are moving from version 1.x to version 2.1, follow link:Migrating from Red Hat Developer Hub 1.10 to 2.1 to complete the required migration steps.
+----
+
+* You have logged in as an administrator on the OpenShift Container Platform web console.
+* You have installed the Red Hat Developer Hub Operator.
+* If you are migrating from version 1.x to version 2.1, you have reviewed link:Migrating from Red Hat Developer Hub 1.10 to 2.1.
+* You have configured the appropriate roles and permissions within your project to create or access an application. For more information, see the link:Building applications in the Red Hat OpenShift Container Platform documentation.
+
+1. In the Administrator perspective of the OpenShift Container Platform web console, click Operators > Installed Operators.
+2. On the Installed Operators page, click Red Hat Developer Hub Operator.
+3. On the Red Hat Developer Hub Operator page, click the Subscription tab.
+4. From the Upgrade status field on the Subscription details page, click Upgrade available. If there is no upgrade available, the Upgrade status field value is Up to date.
+
+[WARNING]
+----
+If you use the Operator-managed local PostgreSQL database and you are moving from 1.10 to 2.1, approving the InstallPlan upgrades PostgreSQL from version 15 to version 18, which takes Red Hat Developer Hub down unless you migrate the database first. Before you approve, follow Upgrade the local PostgreSQL database for Operator deployments, which approves the InstallPlan at the correct point and explains how to keep PostgreSQL 15 cluster-wide.
+----
+5. On the InstallPlan details page, click Preview InstallPlan > Approve.
+
+[IMPORTANT]
+----
+If you are on the Orchestrator plugin 1.7, you must manually update the plugin configuration after approval to avoid a failed deployment. For more information, see Upgrading the Orchestrator plugin from 1.7 to 2.1.
+----
+
+* The Upgrade status field value on the Subscription details page is Up to date.
+
+* Installing Red Hat Developer Hub on OpenShift Container Platform with the Operator
+* Installing from OperatorHub by using the web console
+
+#### Approve the Operator InstallPlan
+
+To complete the upgrade when the Red Hat Developer Hub Operator subscription uses manual approval, approve the pending InstallPlan from the OpenShift Container Platform web console.
+
+* You have logged in as an administrator on the OpenShift Container Platform web console.
+* An upgrade is available for the Red Hat Developer Hub Operator.
+
+1. In the Administrator perspective of the OpenShift Container Platform web console, click Operators > Installed Operators.
+2. On the Installed Operators page, click Red Hat Developer Hub Operator.
+3. On the Red Hat Developer Hub Operator page, click the Subscription tab.
+4. From the Upgrade status field on the Subscription details page, click Upgrade available. If there is no upgrade available, the Upgrade status field value is Up to date.
+
+[WARNING]
+----
+If you are upgrading from 1.10 to 2.1 and you use the Operator-managed local PostgreSQL database, approving this InstallPlan changes the default PostgreSQL image from version 15 to version 18. An existing PostgreSQL 15 data directory does not start on PostgreSQL 18, so the database enters a crash loop and Red Hat Developer Hub becomes unavailable.
+Before you approve the InstallPlan, migrate the database by following Upgrade the local PostgreSQL database for Operator deployments, which approves the InstallPlan at the correct point in the migration. To keep PostgreSQL 15 instead, that procedure explains how to override RELATED_IMAGE_postgresql with the full 1.10 image reference, including its digest, in the Operator Subscription before you approve.
+----
+5. On the InstallPlan details page, click Preview InstallPlan > Approve.
+
+* The Upgrade status field value on the Subscription details page is Up to date.
+
+### Upgrade the RHDH Helm chart
+
+You can upgrade to a later version of Red Hat Developer Hub in OpenShift Container Platform by using either the web console or the CLI.
+
+
+[IMPORTANT]
+----
+The 2.1 Helm chart changes the values.yaml file structure, so you cannot reuse your existing values file unchanged. If you are moving from version 1.x to version 2.1, migrate your values file to the new structure and then upgrade the existing release in place with helm upgrade. You do not need to uninstall the 1.x release or perform a fresh install. For the required migration steps, follow link:Migrating from Red Hat Developer Hub 1.10 to 2.1 instead of this procedure.
+----
+
+* You have deployed Developer Hub on OpenShift Container Platform by using the Helm chart.
+* If you are migrating from version 1.x to version 2.1, you have reviewed the Helm chart values migration steps in link:Migrating from Red Hat Developer Hub 1.10 to 2.1.
+
+1. OpenShift Container Platform web console
+
+[WARNING]
+----
+If you have installed Developer Hub manually using the Helm CLI, the Helm chart release upgrade in the OpenShift Container Platform web console is going to fail. The failure is due to the limitations when using the OpenShift Container Platform console to upgrade a Helm release that was initially deployed using the Helm CLI. You can bypass this limitation by using the Helm CLI to upgrade.
+However, if you still want to upgrade using the console, select the Helm chart version from the drop-down list and select the Developer Hub version you want to upgrade to. Before performing this step, save your values.yaml configuration file in a different location.
+----
+
+[IMPORTANT]
+----
+You can upgrade Red Hat Developer Hub directly from any earlier version to the latest release without installing intermediate versions. Before upgrading, you must review the release notes for every skipped version to identify breaking changes, deprecations, or required migration steps. For example, if upgrading from version 1.5 to 1.7, check the release notes for both 1.6 and 1.7.
+----
+2. In the Developer perspective, click Helm to open the Helm Releases tab.
+3. Click the overflow menu on the Helm release that you want to use and select Upgrade.
+4. On the Upgrade Helm Release page, select the version of Developer Hub that you want to upgrade to from the chart version drop-down list.
+5. Click Upgrade.
+
+[NOTE]
+----
+It might take a few minutes to delete the resources in the older versions and to start the newer versions of the Developer Hub pods.
+----
+6. Close all open Developer Hub web pages, and log in again to verify that the upgrade was successful.
+7. OpenShift Container Platform CLI
+8. Log in to the OpenShift Container Platform cluster as the cluster administrator and switch to the project or namespace where you installed Developer Hub.
+
+```terminal
+$ oc login -u <user> -p <password> https://api.<HOSTNAME>:6443
+$ oc project my-rhdh-project
+```
+
+9. For a new version of the Developer Hub Helm chart, run the following upgrade command:
+
+```terminal
+$ helm upgrade -i rhdh -f new-values.yml \
+  openshift-helm-charts/redhat-developer-hub --version 2.1.0
+```
+
+
+[NOTE]
+----
+You can also give extra values to the chart by creating a new-values.yml file on your workstation with values that override the attributes in the installed chart or by adding new attributes.
+----
+
+* Upstream Helm chart migration guide
+
+#### Apply the new Helm chart version
+
+Apply the new Helm chart version to upgrade your Red Hat Developer Hub instance.
+
+* TO DO: Update procedure steps
+
+#### Update custom Helm chart configurations
+
+In RHDH 2.1, the standalone Helm chart changes the structure of the values.yaml file, so you must translate your existing configuration keys to the new format before you upgrade.
+
+If you are upgrading from version 1.x to version 2.1, migrate your values file to the new structure and then upgrade the existing release in place with helm upgrade. You do not need to uninstall the 1.x release. The complete key-by-key values.yaml mapping, including keys that are removed or restructured and the required plugin reference changes, is covered in link:Migrating from Red Hat Developer Hub 1.10 to 2.1. Follow the link:Migrate Helm chart values to RHDH 2.1 procedure in that guide to update your custom configurations.
+
+#### Enable Quicklinks and starred items after an upgrade
+
+If Quicklinks or Starred Items are missing after upgrading to RHDH 2.1, check your dynamic plugin overrides. The Global Header plugin and these controls are enabled by default in 2.1, but an existing override can leave the plugin disabled.
+
+* You have access to your dynamic plugin configuration.
+* You can update the configuration through the Operator or Helm chart.
+
+1. Find the red-hat-developer-hub-backstage-plugin-global-header entry in your dynamic plugin configuration.
+2. If the entry disables the plugin, remove the override or enable the plugin. For example, use the following dynamic-plugins.yaml configuration:
+
+```yaml
+includes:
+  - dynamic-plugins.default.yaml
+
+plugins:
+  - package: ref://red-hat-developer-hub-backstage-plugin-global-header
+    enabled: true
+```
+
+
+The ref:// package resolves against the default catalog included in RHDH 2.1.
+3. Remove any mountPoints configuration for the Global Header plugin that you carried forward from earlier releases. The 2.1 plugin supplies Quicklinks and Starred Items through front-end extensions.
+4. Apply the configuration by updating the Operator ConfigMap or upgrading the Helm release.
+
+1. Restart RHDH if your deployment does not restart automatically.
+2. Confirm that the Starred Items drop-down list and Quicklinks application launcher appear in the global header.
+
+#### Migrate authentication configuration when upgrading from 1.10 to 2.1
+
+This procedure applies to any RHDH 1.10.x instance with authentication configured, regardless of whether you use the Operator or the Helm chart to deploy.
+Complete this checklist before you upgrade to 2.1.
+
+* You have a running RHDH 1.10.x instance with one or more authentication providers configured.
+
+1. For each identity provider that you use, install its authentication backend dynamic plugin.
+
+[NOTE]
+----
+If you use the GitHub or GitLab catalog provider, complete a full re-sync (clear the database and re-commit all users and groups) to pick up the new github.com/user-id annotation for GitHub, or gitlab.com/user-id (or {host}/user-id for self-hosted instances) GitLab, which the new default userIdMatchingUserEntityAnnotation sign-in resolver requires.
+----
+2. If Keycloak or PingFederate is configured under auth.providers.oidc, migrate the configuration to auth.providers.keycloak or auth.providers.pingfederate, and update the redirect URI and signInPage value to match the dedicated provider.
+
+For more information, see Enable authentication with RHBK or Enable authentication with PingFederate.
+3. Move any Keycloak-specific or PingFederate-specific sign-in resolvers off the auth.providers.oidc entry onto the dedicated provider configuration.
+
+For more information, see Enable authentication with RHBK or Enable authentication with PingFederate.
+4. Optional: If you require Guest access for non-production use, install the guest authentication provider dynamic plugin and configure auth.providers.guest.
+Do not rely on auth.environment: development alone to enable the Guest login.
+
+For more information, see Enable the Guest login.
+5. Explicitly enable GitHub or any other provider that you still require.
+Authentication providers are not installed by default in 2.1.
+6. Remove ENABLE_AUTH_PROVIDER_MODULE_OVERRIDE from your Helm values or Operator configuration, if present.
+7. Replace disableIdentityResolution on auxiliary providers with signIn.resolvers set to an empty array.
+
+For example, for an auxiliary provider such as GitHub used only for source control or API access, not for sign-in:
+
+Before:
+
+```yaml
+auth:
+  providers:
+    github:
+      production:
+        clientId: ${GITHUB_APP_CLIENT_ID}
+        clientSecret: ${GITHUB_APP_CLIENT_SECRET}
+        disableIdentityResolution: true
+```
+
+
+After:
+
+```yaml
+auth:
+  providers:
+    github:
+      production:
+        clientId: ${GITHUB_APP_CLIENT_ID}
+        clientSecret: ${GITHUB_APP_CLIENT_SECRET}
+        signIn:
+          resolvers: []
+```
+
+
+Set signIn.resolvers to an empty array to override the provider&#8217;s default resolver; without an explicit empty array, the default resolver still applies and the provider still resolves identities.
+Do not set signIn.resolvers to an empty array on your primary sign-in provider.
+
+For more information, see Enable GitHub as an auxiliary authentication provider.
+8. Optional: If an auth.providers entry is not meant for sign-in, such as an SCM-only or API-only integration, set signInPage to your primary sign-in provider so this entry is not automatically offered on the sign-in page.
+
+For more information, see Enable GitHub as an auxiliary authentication provider.
+
+* Sign in by using each configured authentication provider, and confirm that the Developer Hub sign-in page offers only the intended provider or providers.
+
+* Authentication in Red Hat Developer Hub
+
+#### Migrate the AI assistant configuration
+
+In Red Hat Developer Hub 2.1, the AI assistant is renamed from Red Hat Developer Lightspeed for Red Hat Developer Hub to Red Hat Developer Hub Intelligent Assistant, and the Lightspeed Core Service (LCORE) replaces the Llama Stack backend. To migrate, update your Helm values or custom resource (CR), app-config keys, and RBAC policies.
+
+
+[IMPORTANT]
+----
+Helm values and app-config use different naming. In the Helm chart, the keys use camel case, for example intelligentAssistant.*, and some settings are restructured rather than simply renamed. In app-config, the keys and route paths use intelligent-assistant. Do not apply a single find-and-replace of lightspeed across both surfaces.
+----
+
+* You have completed the platform migration and installed the 2.1 Helm chart or Operator.
+* You have access to your Red Hat Developer Hub deployment manifests, configuration files, and RBAC policy files.
+
+1. Update your Helm values or Operator custom resource:
+1. Map the global.lightspeed.* values to the intelligentAssistant.* structure. Some settings are restructured, not just renamed. For the complete mapping, see the Developer Hub Intelligent Assistant section of the Helm chart values mapping.
+2. If you use the Operator, change any explicit lightspeed flavor name to intelligent-assistant.
+2. Rename AI assistant app-config keys:
+1. Replace lightspeed with intelligent-assistant in your app-config keys.
+2. Update route path references from /lightspeed to /intelligent-assistant.
+3. If you persisted Intelligent Assistant Notebook data in your 1.10 deployment, migrate it to a persistent volume so that existing Notebooks remain available after the upgrade. For the procedure, see Enable data persistence for Intelligent Assistant Notebooks.
+4. Update your RBAC policies to use the new permission identifiers. RHDH 2.1 replaces the lightspeed.* permission namespace with intelligent-assistant.* and mcp.*, and uses the single use action instead of the read, create, update, and delete actions. For the full mapping of old to new permission names, see AI permissions mapping from 1.x to 2.1.
+
+For example, the four chat permissions collapse to a single permission. Replace:
+
+```text
+p, role:default/<team>, lightspeed.chat.read, read, allow
+p, role:default/<team>, lightspeed.chat.create, create, allow
+p, role:default/<team>, lightspeed.chat.update, update, allow
+p, role:default/<team>, lightspeed.chat.delete, delete, allow
+```
+
+
+with:
+
+```text
+p, role:default/<team>, intelligent-assistant.chat, use, allow
+```
+
+
+[IMPORTANT]
+----
+The new permission grants full access to a feature. A role cannot keep partial access, such as read-only chat or create-without-delete chat. For each role with partial access, decide whether to grant full access or no access to the feature. A deny on a new permission blocks the entire feature, so review inherited roles and existing denies before you migrate.
+----
+5. Update every source that configures RBAC policies, not only the policy CSV file:
+1. If you grant AI features through permission.rbac.defaultPermissions.basicPermissions, replace the old chat, Notebooks, and MCP entries with the new feature permissions and the use action. The default role applies to every authenticated user, so review previous partial grants before you consolidate them.
+2. If permission.rbac.pluginsWithPermission contains lightspeed, replace that entry with intelligent-assistant so that the RBAC UI can discover the new permissions. Keep the other entries.
+3. Update any conditional policy rules and automation scripts that reference lightspeed.* identifiers.
+
+For the full RBAC update procedure, including conditional policies, see Update RBAC policies for RHDH 2.1. To mount updated policy files during deployment, see Define authorizations in external files by using Helm or Define authorizations in external files by using the Operator.
+6. Apply the updated configuration and restart your RHDH deployment. The policyFileReload setting reloads policy files only; changes to application configuration, such as defaultPermissions, require a workload rollout to take effect.
+
+1. Open the Intelligent Assistant chat interface and verify that the assistant responds.
+2. If you use Notebooks, verify that existing Notebooks are accessible from the My Notebooks dashboard.
+3. Using a fresh session for a non-administrator account that has the migrated chat permission, confirm that the chat entry points are available and that the user can send a prompt and reopen a conversation.
+4. Using a non-administrator account that has no effective chat grant, confirm that the chat entry points are hidden and that an authenticated request to GET /api/intelligent-assistant/v2/conversations returns HTTP 403. An unauthenticated HTTP 401 response does not verify the policy. Use non-administrator accounts, because administrator access can hide missing grants.
+5. Review the RHDH logs and confirm that no policy references an unrecognized lightspeed.* identifier.
+
+* AI assistant changes in RHDH 2.1
+* AI permissions mapping from 1.x to 2.1
+* Helm chart values mapping from 1.x to 2.1
+* Update RBAC policies for RHDH 2.1
+* Large language model (LLM) requirements
+* Enable data persistence for Intelligent Assistant Notebooks
+* Enable AI assistance for developers
+* Migrate Developer Hub Intelligent Assistant configuration to remove OGX dependencies
+
+#### Upgrade the OpenShift Serverless Logic Operator for Red Hat Developer Hub 1.9
+
+Upgrade the OpenShift Serverless Logic (OSL) Operator to version 1.39.2 for compatibility with Red Hat Developer Hub 2.1.
+
+See OpenShift Serverless Logic Operator documentation for the supported OpenShift Serverless Logic Operator versions and upgrade process.
+
+Starting with OSL 1.37.0, the Operator subscription name and starting ClusterServiceVersion (CSV) no longer explicitly reference the operating system (OS) version.
+
+In previous releases, the Operator subscription name and starting CSV explicitly included the OS version, such as logic-operator-rhel8 and logic-operator-rhel8.v1.36.0.
+
+
+[IMPORTANT]
+----
+Before performing the upgrade, make sure you do not delete the existing SonataflowPlatform operands during this process.
+When performing the upgrade, you must replace the logic-operator-rhel8 subscription with the logic-operator subscription.
+----
+
+* You have administrative access to the OpenShift cluster.
+
+1. Delete the previous logic-operator-rhel8 subscription and apply the following configuration to install the logic-operator subscription:
+
+```yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-serverless-logic
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: openshift-serverless-logic
+  namespace: openshift-serverless-logic
+spec:
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: logic-operator
+  namespace: openshift-serverless-logic
+spec:
+  channel: stable  #  channel of an operator package to subscribe to
+  installPlanApproval: Automatic #  whether the update should be installed automatically
+  name: logic-operator  #  name of the operator package
+  source: redhat-operators  #  name of the catalog source
+  sourceNamespace: openshift-marketplace
+  startingCSV: logic-operator.v1.39.2  # The initial version of the operator
+```
+
+2. Optional: If your configuration uses an external PostgreSQL database with SSL, add the required datasource environment variables to the jobService specification in the SonataflowPlatform custom resource as shown in the following configuration:
+
+```yaml
+jobService:
+  enabled: true
+  persistence:
+    dbMigrationStrategy: service
+    postgresql:
+      # no additional url params here. We only have currentSchema=jobs-service.
+      jdbcUrl: 'jdbc:postgresql://postgress-external-db-primary.postgress-external-db.svc.cluster.local:5432/sonataflow?currentSchema=jobs-service'
+      secretRef:
+        name: postgres-cred
+        passwordKey: POSTGRES_PASSWORD
+        userKey: POSTGRES_USER
+  podTemplate:
+    container:
+      env:
+        # only this two env vars
+        - name: QUARKUS_DATASOURCE_REACTIVE_POSTGRESQL_SSL_MODE
+          value: allow
+        - name: QUARKUS_DATASOURCE_REACTIVE_TRUST_ALL
+          value: 'true'
+```
+
+
+#### Upgrade the Orchestrator plugins for 1.9 Operator-backed instances
+
+Update the dynamic-plugins ConfigMap to use Open Container Initiative (OCI) image references for Orchestrator plugins compatibility with Red Hat Developer Hub 2.1.
+
+
+[IMPORTANT]
+----
+If you do not update the dynamic-plugins ConfigMap after upgrading the RHDH Operator to 2.1, the Developer Hub instance fails to upgrade.
+----
+
+* You have a running instance of Red Hat Developer Hub with Orchestrator 1.8 backed by the Operator.
+* You have upgraded the Red Hat Developer Hub Operator to version 2.1.
+* You have administrative access to the OpenShift cluster.
+
+1. Open your dynamic-plugins ConfigMap for editing.
+2. Update the package references for the Orchestrator plugins to use the 2.1 OCI registry paths as shown in the following example:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dynamic-plugins-rhdh
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      - package: 'oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator:{{inherit}}'
+        disabled: false
+      - package: 'oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-backend:{{inherit}}'
+        disabled: false
+        dependencies:
+          - ref: sonataflow
+      - package: 'oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator:{{inherit}}'
+        disabled: false
+      - package: 'oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets:{{inherit}}'
+        disabled: false
+```
+
+
+[NOTE]
+----
+The {{inherit}} attribute in your configuration automatically resolves to the 2.1 version provided by the Operator.
+----
+3. Save the configuration changes.
+
+1. Log in to your Red Hat Developer Hub instance.
+2. Confirm that the Orchestrator plugins display the version metadata for 2.1.
+
+### Roll back a dynamic plugin to a previous version
+
+If a dynamic plugin update causes issues after a z-stream update, you can roll back the plugin by replacing the {{inherit}} tag or the current version reference with a pinned OCI image digest. This procedure applies to any plugin packaged as an OCI image.
+
+* You have administrator access to your Developer Hub instance.
+* You have the skopeo and jq CLI tools installed.
+* You have network access to the container registry hosting the plugin image.
+
+1. In your dynamic-plugins.yaml file, identify the plugin entry that uses the {{inherit}} tag or the version you want to roll back.
+2. List the available version tags for the plugin image:
+
+```terminal
+$ skopeo list-tags docker://<plugin_image>
+```
+
+
+where:
+<plugin_image>:: The OCI image path without the tag or digest. For example, registry.access.redhat.com/rhdh/backstage-community-plugin-topology or ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tech-radar.
+3. Get the SHA256 digest for the version tag you want to roll back to:
+
+```terminal
+$ skopeo inspect docker://<plugin_image>:<tag> | jq '.Digest'
+```
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+1. Find your Backstage version in the RHDH release notes preface.
+2. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+4. In your dynamic-plugins.yaml file, replace the {{inherit}} tag or current version with the pinned digest:
+
+```yaml
+plugins:
+  - package: oci://<plugin_image>@<digest>
+    disabled: false
+```
+
+
+where:
+<digest>:: The SHA256 digest value returned by the skopeo inspect command. For example, sha256:28036abec4dffc714394e4ee433f16a59493db8017795049c831be41c02eb5dc.
+5. Apply the configuration change:
+1. If you deployed RHDH by using the Operator, update your Backstage custom resource (CR).
+2. If you deployed RHDH by using the Helm chart, update your Helm chart values and run the helm upgrade command.
+6. Restart the RHDH application.
+
+1. Check the Developer Hub application logs to confirm the plugin loaded at the expected version.
+2. Verify the plugin behavior in the Developer Hub web console.
+
+* Update deployment configurations for OCI registry container images
+* Red Hat supported plugins
+
+# Migrate
+

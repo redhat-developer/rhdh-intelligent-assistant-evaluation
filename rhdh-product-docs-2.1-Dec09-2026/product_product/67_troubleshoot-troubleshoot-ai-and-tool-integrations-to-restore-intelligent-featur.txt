@@ -1,0 +1,228 @@
+# Troubleshoot
+
+## Troubleshoot AI and tool integrations to restore intelligent features
+
+### Troubleshoot AI and tool integrations to restore intelligent features
+
+Diagnose and resolve issues with AI Connector and Model Context Protocol tools to restore intelligent platform features.
+
+### Troubleshoot OpenShift AI Connector functionality
+
+#### Troubleshoot OpenShift AI Connector functionality
+
+The OpenShift AI Connector runs as a set of dynamic plugins inside the Red Hat Developer Hub backend container. To diagnose connector issues, verify that the plugins are installed and inspect the plugin logs in the backend container.
+
+#### Troubleshoot connector functionality
+
+The OpenShift AI Connector for Red Hat Developer Hub runs as a set of dynamic plugins inside the RHDH backend container. To diagnose connector issues, verify that the plugins are installed and inspect the plugin logs in the backstage-backend container.
+
+The actual contents of the diagnostic data are not part of any product guaranteed specification, and can change at any time.
+
+##### Verify dynamic plugin status
+
+Validate that the connector dynamic plugins are successfully installed into your RHDH pod by using the following command:
+
+
+```bash
+$ oc logs -c install-dynamic-plugins deployment/<your RHDH deployment>
+```
+
+
+In the install-dynamic-plugins logs, check that the following plugins installed successfully:
+
+* red-hat-developer-hub-backstage-plugin-kserve-kubeflow-connector-backend
+* red-hat-developer-hub-backstage-plugin-catalog-backend-module-ai-model-server
+* red-hat-developer-hub-backstage-plugin-catalog-backend-module-model-catalog
+* red-hat-developer-hub-backstage-plugin-catalog-techdoc-url-reader-backend
+
+##### Inspect plugin logs
+
+View the connector plugin logs in the backstage-backend container. The connector backend logs under the kserve-kubeflow-connector logger service name, so you can filter the container logs on that name to isolate connector activity. Look for messages that indicate the connector is watching KServe InferenceService and LLMInferenceService resources and that the entity provider is discovering model servers.
+
+To enable debug logging, set the LOG_LEVEL environment variable to debug on the backstage-backend container. For more information, see Monitoring and logging.
+
+##### Verify connector REST routes
+
+The connector mounts its REST routes under the /api/kserve-kubeflow-connector/ path prefix in the RHDH backend. To call a route directly with curl or to find it in the backend logs, prepend https://<rhdh-host>/api/kserve-kubeflow-connector/ to the route path.
+
+The connector exposes the following Backstage-authenticated REST routes that the companion plugins consume:
+
+* GET /api/kserve-kubeflow-connector/list returns all discovered model servers and models.
+* GET /api/kserve-kubeflow-connector/models/<model>/<version> returns metadata for a specific model version.
+* GET /api/kserve-kubeflow-connector/modelcard/<sourceId>/<path> returns the model-card Markdown for TechDocs generation.
+
+For example, the catalog-techdoc-url-reader-backend plugin retrieves model-card content by querying the backstage.io/techdocs-ref URL on each AiModelServerAPI entity, such as http://localhost:7007/api/kserve-kubeflow-connector/modelcard/redhat_ai_validated_models/RedHatAI/Llama-3.1-8B-Instruct.
+
+If model servers do not appear in the catalog, confirm the following:
+
+* The ServiceAccount that the connector uses has get, list, and watch permissions on serving.kserve.io InferenceService and LLMInferenceService resources.
+* The cluster connection is configured correctly, including the url, serviceAccountToken, and TLS fields.
+* The AiModelServerAPI kind is allowed in your catalog rules.
+
+If model cards do not appear as TechDocs, confirm that the InferenceService or LLMInferenceService resources are annotated with rhdh.io/catalog-source and rhdh.io/catalog-model, and that the Kubeflow Model Catalog URL is reachable from the RHDH backend.
+
+##### Query the Kubeflow Model Catalog
+
+To access the same Kubeflow Model Catalog data as the connector, use curl to query the model catalog API directly. Confirm that the ServiceAccount token has the correct access, and export the model catalog URL as RHOAI_MODEL_CATALOG_URL before you run the following commands.
+
+* Fetch the catalog sources:
+
+```bash
+$ curl -k -H "Authorization: Bearer $TOKEN" $RHOAI_MODEL_CATALOG_URL/api/model_catalog/v1alpha1/sources | jq
+```
+
+* Fetch the available models:
+
+```bash
+$ curl -k -H "Authorization: Bearer $TOKEN" $RHOAI_MODEL_CATALOG_URL/api/model_catalog/v1alpha1/models?pageSize=200 | jq
+```
+
+
+[NOTE]
+----
+The pageSize query parameter is required to retrieve more than the default page of results, which returns approximately 10 models. Set pageSize to a value large enough to return all of your models. The total number of available models is reported in the size field at the end of the jq output. If the size value equals your pageSize value, increase pageSize and run the query again to confirm that you retrieved every model.
+----
+
+### Troubleshoot MCP server and client problems
+
+#### Troubleshoot MCP server and client problems
+
+Diagnose and resolve common issues with MCP server installation, client configuration, and tool execution in Red Hat Developer Hub.
+
+#### Verify successful installation of MCP plugins
+
+Verify MCP plugin installation by checking pod logs for successful plugin loading and MCP tool registration.
+
+1. Log in to the OCP cluster running RHDH and go to your RHDH project using the following code:
+
+```
+$ oc project my-rhdh-project
+```
+
+2. Inspect the logs for the installation of the RHDH dynamic plugins using the following code:
+
+```
+$ oc logs -c install-dynamic-plugins deployment/<my-product-deployment>
+```
+
+
+1. You must see an entry for the MCP backend server plugin as shown in the following code:
+
+```
+..... prior logs ....
+======= Installing dynamic plugin oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-mcp-actions-backend:<tag>
+	==> Copying image oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-mcp-actions-backend:<tag> to local filesystem
+	==> Successfully installed dynamic plugin oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-mcp-actions-backend:<tag>
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+2. Find your Backstage version in the RHDH release notes preface.
+3. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+4. You must see entries for any of the MCP tool plugins you installed as shown in the following code:
+
+```
+..... prior logs ....
+======= Installing dynamic plugin oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-software-catalog-mcp-tool:<tag>
+	==> Copying image oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-software-catalog-mcp-tool:<tag> to local filesystem
+	==> Successfully installed dynamic plugin oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-software-catalog-mcp-tool:<tag>
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+5. Find your Backstage version in the RHDH release notes preface.
+6. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+
+#### Check MCP tool logs for status and errors
+
+Review Backstage LoggerService logs for MCP tool execution status and error messages.
+
+The Backstage LoggerService target name starts with the name of the MCP tool (either software-catalog-mcp-tool or techdocs-mcp-tool). The MCP tools generate a log by default. For example:
+
+
+```terminal
+`[backend]: 2025-09-25T16:24:22.660Z software-catalog-mcp-tool info fetch-catalog-entities: Fetching catalog entities with options: kind="Component"`
+```
+
+
+If any errors occur in the MCP tools, check the logs.
+
+#### Validate tool inputs using error messages
+
+MCP tools provide optional error messages that communicate issues including input validation errors encountered during tool use.
+
+The MCP tools response provides an optional error message that communicates any issues encountered during the use of the tool, including potential input validation errors.
+
+#### Resolve unsupported tool calling errors
+
+Resolve tool calling errors by confirming your AI model supports tool calls and switching to a compatible model if needed.
+
+This error indicates that the model configured in your MCP client lacks the required functionality to handle tool calls. The error message appears similar to: Invalid request: model gemma3:27b does not support tool calls.
+
+1. Consult your model documentation to confirm its support for tool calling.
+2. If the current model does not support tool calling, change the model that your MCP client uses to a tool-calling compatible model.
+
+#### Resolve authentication issues
+
+Verify authentication tokens and configuration settings when Model Context Protocol (MCP) clients connect to the server but do not display deployed tools.
+
+If an MCP client connects to the server but cannot find deployed tools, verify the authentication status and endpoint resolution.
+
+1. Check the token validation status in the Red Hat Developer Hub Intelligent Assistant interface:
+1. In the Red Hat Developer Hub Intelligent Assistant chat box, click the menu icon (Chatbot options) and select MCP settings.
+2. Locate the relevant server and check the status message displayed below the token field.
+3. If the status is Authorization failed. Try again, the token is incorrect, improperly formatted, or missing. You must verify the token value and ensure the server is enabled.
+2. Verify the authentication token configuration.
+1. Ensure a static token is configured for the RHDH MCP server.
+2. In your MCP client, verify that the token is set as the bearer token. The authorization header must use the Bearer <mcp_token> format.
+3. Check the MCP endpoint configuration.
+1. Confirm that the MCP server URL properly resolves correctly, particularly when using desktop clients.
+2. Use legacy SSE endpoint if your MCP client requires it instead of the Streamable endpoint. (For more details, see the Configuration topic).
+4. Verify the RHDH app-config.yaml file for formatting errors:
+1. Ensure there are no duplicate backend entries and that the YAML indentation is accurate.
+2. Confirm that the configuration for the static token and MCP plugin sources is nested under an existing backend field, if one is present. For a reference configuration, see Configure MCP in RHDH.
+
+#### Resolve nonsensical MCP tool output
+
+Improve MCP tool output quality by using larger models or models with larger context windows when nonsensical results occur.
+
+Nonsensical output often occurs when smaller models or models with smaller context sizes cannot effectively manage repeated tool calls within the same context window.
+
+1. Select an appropriate model for tool calling.
+1. Verify that the model has good support for tool calling.
+2. Make sure your model is not too small. We recommend a model with at least 7 billion parameters and a context window of 32k.
+2. Refine your queries.
+1. Use more well-defined queries that limit the amount of data returned in the response from the tool.
+3. If possible, increase the context window size of the model. We recommend at least 32k for these MCP tools.
+
+#### Resolve issues with Orchestrator, Scorecard, and Kubernetes MCP tools
+
+Diagnose and resolve common issues with the Orchestrator, Scorecard, and Kubernetes Model Context Protocol (MCP) tools.
+
+
+[IMPORTANT]
+----
+This section describes Developer Preview features in the Model Context Protocol plugin. Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+The following table lists common issues and their resolutions:
+
+
+

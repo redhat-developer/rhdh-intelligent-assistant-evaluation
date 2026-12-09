@@ -1,0 +1,600 @@
+# Reference
+
+## Permission policies and conditional rules reference for RBAC configurations
+
+### Permission policies and conditional rules reference for RBAC configurations
+
+Reference information about permission policy types, available permissions, and conditional policy rules for RBAC configurations in Red Hat Developer Hub.
+
+Use this reference to look up the permission strings required when defining RBAC policies for catalog, scaffolder, RBAC, Kubernetes, Extensions, Orchestrator, and plugin resources.
+You can also look up conditional policy schemas and examples for defining fine-grained access rules with or without criteria.
+
+### Permission policies
+
+#### Permission policies
+
+Reference information about permission policy types and available permissions for catalog, scaffolder, RBAC, Kubernetes, Extensions, Orchestrator, and plugin resources.
+
+Developer Hub supports permission policies for controlling access to resources and functionalities.
+The following reference modules describe the available permission types and permissions for each plugin category.
+
+#### Permission policy parameters and definitions
+
+Reference information about resource type and basic permission types in Developer Hub.
+
+Permission policies in Red Hat Developer Hub are a set of rules to govern access to resources or functionalities.
+These policies state the authorization level that is granted to users based on their roles.
+The permission policies are implemented to keep security and confidentiality within a given environment.
+
+You can define the following types of permissions in Developer Hub:
+
+* resource type
+* basic
+
+The distinction between the two permission types depends on whether a permission includes a defined resource type.
+
+You can define the resource type permission by using either the associated resource type or the permission name as shown in the following example:
+
+
+```csv
+p, role:default/myrole, catalog.entity.read, read, allow
+g, user:default/myuser, role:default/myrole
+
+p, role:default/another-role, catalog-entity, read, allow
+g, user:default/another-user, role:default/another-role
+```
+
+
+You can define the basic permission in Developer Hub using the permission name as shown in the following example:
+
+
+```csv
+p, role:default/myrole, catalog.entity.create, create, allow
+g, user:default/myuser, role:default/myrole
+```
+
+
+#### Catalog permissions
+
+Reference information about available catalog permissions for reading, creating, updating, and deleting catalog entities and locations.
+
+
+
+#### Bulk import permission
+
+Reference information about the bulk import permission for accessing bulk import endpoints.
+
+
+
+
+[IMPORTANT]
+----
+bulk.import permissions will fail to list repositories if GitHub or GitLab OAuth providers are not explicitly configured for the instance.
+----
+
+#### Scaffolder permissions
+
+Reference information about scaffolder permissions for executing actions, reading templates, and managing scaffolder tasks.
+
+
+
+#### RBAC permissions
+
+Reference information about RBAC permissions for reading, creating, updating, and deleting permission policies and roles.
+
+
+
+#### Kubernetes permissions
+
+Reference information about Kubernetes permissions for reading cluster details and resources and accessing proxy endpoints.
+
+
+
+#### Topology permissions
+
+Reference information about Topology plugin permissions for reading Kubernetes cluster details and accessing proxy endpoints.
+
+
+[NOTE]
+----
+Topology plugin does not have its own defined permissions. Kubernetes permissions are used instead.
+----
+
+
+
+#### Tekton permissions
+
+Reference information about Tekton plugin permissions for reading Kubernetes cluster details and accessing proxy endpoints.
+
+
+[NOTE]
+----
+Tekton plugin does not have its own defined permissions. Kubernetes permissions are used instead.
+----
+
+
+
+#### ArgoCD permissions
+
+Reference information about ArgoCD plugin permissions for reading ArgoCD resources.
+
+
+
+#### Quay permissions
+
+Reference information about Quay plugin permissions for reading Quay resources.
+
+
+
+#### Extensions permissions
+
+Reference information about available Extensions permissions for reading and writing plugin configurations.
+
+
+
+#### Orchestrator plugin permissions
+
+The Orchestrator plugin uses role-based access control (RBAC) to restrict which workflows users can view and run.
+
+
+[IMPORTANT]
+----
+The orchestrator.workflow.<workflow_id> and orchestrator.workflow.use.<workflow_id> permissions are deprecated and will be removed in a future Developer Hub release. These per-workflow permissions still work in this release. There is no automatic migration. After removal, roles that rely only on these permissions lose access to the corresponding workflows.
+To restrict access to specific workflows, use a conditional policy with the IS_ALLOWED_WORKFLOW_ID rule.
+----
+
+
+
+To restrict orchestrator.workflow and orchestrator.workflow.use to specific workflows, define a conditional policy that uses the following rule:
+
+IS_ALLOWED_WORKFLOW_ID:: Limits the permission to the workflow identifiers that you list in the workflowIds parameter.
+The rule applies to the orchestrator-workflow resource type in the orchestrator plugin.
+workflowIds:: Enter one or more workflow identifiers.
+Each identifier must match the id field in the workflow definition.
+
+
+[WARNING]
+----
+By default, a conditional policy takes precedence over an unrestricted allow policy for orchestrator.workflow or orchestrator.workflow.use on the same role and action.
+The role can access only the workflows listed in workflowIds.
+To grant access to all workflows, define unrestricted allow policies in the CSV file and do not add a conditional policy for that role.
+During this deprecation period, access is also granted when a deprecated per-workflow permission allows it.
+----
+
+The workflowIds values must match the unique identifier in your workflow definition file.
+For example, in the following workflow definition, the identifier is greeting:
+
+
+```yaml
+id: greeting
+version: '1.0'
+specVersion: '0.8'
+name: Greeting workflow
+description: YAML based greeting workflow
+annotations:
+  - 'workflow-type/infrastructure'
+dataInputSchema: 'schemas/greeting.sw.input-schema.json'
+extensions:
+  - extensionid: workflow-output-schema
+    outputSchema: schemas/workflow-output-schema.json
+```
+
+
+* Manage Orchestrator plugin permissions using RBAC policies
+* Migrate Orchestrator workflow permissions to conditional policies
+* Conditional policies reference
+
+### Conditional policy aliases and schemas
+
+#### Conditional policy aliases and schemas
+
+Reference information about conditional policy rules, schemas, and examples for defining conditions with or without criteria.
+
+You can access API endpoints for conditional policies in Red Hat Developer Hub.
+The RBAC backend API constructs a condition JSON object based on the condition schema.
+In Red Hat Developer Hub, you can define conditional policies with or without criteria.
+
+#### Conditional schemas
+
+Reference information about the conditional policy API endpoint for retrieving available conditional rules and schemas.
+
+You can access API endpoints for conditional policies in Red Hat Developer Hub.
+For example, to retrieve the available conditional rules, which can help you define these policies, you can access the GET [api/plugins/condition-rules] endpoint.
+
+The api/plugins/condition-rules returns the condition parameters schemas, for example:
+
+
+```json
+[
+   {
+      "pluginId": "catalog",
+      "rules": [
+         {
+            "name": "HAS_ANNOTATION",
+            "description": "Allow entities with the specified annotation",
+            "resourceType": "catalog-entity",
+            "paramsSchema": {
+               "type": "object",
+               "properties": {
+                  "annotation": {
+                     "type": "string",
+                     "description": "Name of the annotation to match on"
+                  },
+                  "value": {
+                     "type": "string",
+                     "description": "Value of the annotation to match on"
+                  }
+               },
+               "required": [
+                  "annotation"
+               ],
+               "additionalProperties": false,
+               "$schema": "http://json-schema.org/draft-07/schema#"
+            }
+         },
+         {
+            "name": "HAS_LABEL",
+            "description": "Allow entities with the specified label",
+            "resourceType": "catalog-entity",
+            "paramsSchema": {
+               "type": "object",
+               "properties": {
+                  "label": {
+                     "type": "string",
+                     "description": "Name of the label to match on"
+                  }
+               },
+               "required": [
+                  "label"
+               ],
+               "additionalProperties": false,
+               "$schema": "http://json-schema.org/draft-07/schema#"
+            }
+         },
+         {
+            "name": "HAS_METADATA",
+            "description": "Allow entities with the specified metadata subfield",
+            "resourceType": "catalog-entity",
+            "paramsSchema": {
+               "type": "object",
+               "properties": {
+                  "key": {
+                     "type": "string",
+                     "description": "Property within the entities metadata to match on"
+                  },
+                  "value": {
+                     "type": "string",
+                     "description": "Value of the given property to match on"
+                  }
+               },
+               "required": [
+                  "key"
+               ],
+               "additionalProperties": false,
+               "$schema": "http://json-schema.org/draft-07/schema#"
+            }
+         },
+         {
+            "name": "HAS_SPEC",
+            "description": "Allow entities with the specified spec subfield",
+            "resourceType": "catalog-entity",
+            "paramsSchema": {
+               "type": "object",
+               "properties": {
+                  "key": {
+                     "type": "string",
+                     "description": "Property within the entities spec to match on"
+                  },
+                  "value": {
+                     "type": "string",
+                     "description": "Value of the given property to match on"
+                  }
+               },
+               "required": [
+                  "key"
+               ],
+               "additionalProperties": false,
+               "$schema": "http://json-schema.org/draft-07/schema#"
+            }
+         },
+         {
+            "name": "IS_ENTITY_KIND",
+            "description": "Allow entities matching a specified kind",
+            "resourceType": "catalog-entity",
+            "paramsSchema": {
+               "type": "object",
+               "properties": {
+                  "kinds": {
+                     "type": "array",
+                     "items": {
+                        "type": "string"
+                     },
+                     "description": "List of kinds to match at least one of"
+                  }
+               },
+               "required": [
+                  "kinds"
+               ],
+               "additionalProperties": false,
+               "$schema": "http://json-schema.org/draft-07/schema#"
+            }
+         },
+         {
+            "name": "IS_ENTITY_OWNER",
+            "description": "Allow entities owned by a specified claim",
+            "resourceType": "catalog-entity",
+            "paramsSchema": {
+               "type": "object",
+               "properties": {
+                  "claims": {
+                     "type": "array",
+                     "items": {
+                        "type": "string"
+                     },
+                     "description": "List of claims to match at least one on within ownedBy"
+                  }
+               },
+               "required": [
+                  "claims"
+               ],
+               "additionalProperties": false,
+               "$schema": "http://json-schema.org/draft-07/schema#"
+            }
+         }
+      ]
+   }
+   ... <another plugin condition parameter schemas>
+]
+```
+
+
+The RBAC backend API constructs a condition JSON object based on the previous condition schema.
+
+#### Conditional policy without criteria
+
+Reference information about defining conditional policies without criteria to control access based on a single rule.
+
+Consider a condition without criteria displaying catalogs only if user is a member of the owner group.
+To add this condition, you can use the catalog plugin schema IS_ENTITY_OWNER as follows:
+
+
+```json
+{
+  "rule": "IS_ENTITY_OWNER",
+  "resourceType": "catalog-entity",
+  "params": {
+    "claims": ["group:default/team-a"]
+  }
+}
+```
+
+
+In the previous example, the only conditional parameter used is claims, which contains a list of user or group entity references.
+
+You can apply the previous example condition to the RBAC REST API by adding additional parameters as follows:
+
+
+```json
+{
+  "result": "CONDITIONAL",
+  "roleEntityRef": "role:default/test",
+  "pluginId": "catalog",
+  "resourceType": "catalog-entity",
+  "permissionMapping": ["read"],
+  "conditions": {
+    "rule": "IS_ENTITY_OWNER",
+    "resourceType": "catalog-entity",
+    "params": {
+      "claims": ["group:default/team-a"]
+    }
+  }
+}
+```
+
+
+#### Conditional policy with criteria
+
+Reference information about defining conditional policies with criteria to control access based on multiple rules combined with logical operators.
+
+Consider a condition with criteria, which displays catalogs only if user is a member of owner group OR displays list of all catalog user groups.
+
+To add the criteria, you can add another rule as IS_ENTITY_KIND in the condition as follows:
+
+
+```json
+{
+  "anyOf": [
+    {
+      "rule": "IS_ENTITY_OWNER",
+      "resourceType": "catalog-entity",
+      "params": {
+        "claims": ["group:default/team-a"]
+      }
+    },
+    {
+      "rule": "IS_ENTITY_KIND",
+      "resourceType": "catalog-entity",
+      "params": {
+        "kinds": ["Group"]
+      }
+    }
+  ]
+}
+```
+
+
+
+[NOTE]
+----
+Running conditions in parallel during creation is not supported.
+Therefore, consider defining nested conditional policies based on the available criteria.
+----
+
+Example of nested conditions:
+
+
+```json
+{
+  "anyOf": [
+    {
+      "rule": "IS_ENTITY_OWNER",
+      "resourceType": "catalog-entity",
+      "params": {
+        "claims": ["group:default/team-a"]
+      }
+    },
+    {
+      "rule": "IS_ENTITY_KIND",
+      "resourceType": "catalog-entity",
+      "params": {
+        "kinds": ["Group"]
+      }
+    }
+  ],
+  "not": {
+    "rule": "IS_ENTITY_KIND",
+    "resourceType": "catalog-entity",
+    "params": { "kinds": ["Api"] }
+  }
+}
+```
+
+
+You can apply the previous example condition to the RBAC REST API by adding additional parameters as follows:
+
+
+```json
+{
+  "result": "CONDITIONAL",
+  "roleEntityRef": "role:default/test",
+  "pluginId": "catalog",
+  "resourceType": "catalog-entity",
+  "permissionMapping": ["read"],
+  "conditions": {
+    "anyOf": [
+      {
+        "rule": "IS_ENTITY_OWNER",
+        "resourceType": "catalog-entity",
+        "params": {
+          "claims": ["group:default/team-a"]
+        }
+      },
+      {
+        "rule": "IS_ENTITY_KIND",
+        "resourceType": "catalog-entity",
+        "params": {
+          "kinds": ["Group"]
+        }
+      }
+    ]
+  }
+}
+```
+
+
+#### Conditional policy plugin examples
+
+Reference information about conditional policy examples for Keycloak, Quay, Extensions, and Orchestrator plugins demonstrating access control patterns.
+
+The following examples can be used with Developer Hub plugins.
+These examples can help you determine how to define conditional policies:
+
+Conditional policy defined for Keycloak plugin:
+
+
+```json
+{
+  "result": "CONDITIONAL",
+  "roleEntityRef": "role:default/developer",
+  "pluginId": "catalog",
+  "resourceType": "catalog-entity",
+  "permissionMapping": ["update", "delete"],
+  "conditions": {
+    "not": {
+      "rule": "HAS_ANNOTATION",
+      "resourceType": "catalog-entity",
+      "params": { "annotation": "keycloak.org/realm", "value": "<YOUR_REALM>" }
+    }
+  }
+}
+```
+
+
+The previous example of Keycloak plugin prevents users in the role:default/developer from updating or deleting users that are ingested into the catalog from the Keycloak plugin.
+
+
+[NOTE]
+----
+In the previous example, the annotation keycloak.org/realm requires the value of <YOUR_REALM>.
+----
+
+Conditional policy defined for Quay plugin:
+
+
+```json
+{
+  "result": "CONDITIONAL",
+  "roleEntityRef": "role:default/developer",
+  "pluginId": "scaffolder",
+  "resourceType": "scaffolder-action",
+  "permissionMapping": ["use"],
+  "conditions": {
+    "not": {
+      "rule": "HAS_ACTION_ID",
+      "resourceType": "scaffolder-action",
+      "params": { "actionId": "quay:create-repository" }
+    }
+  }
+}
+```
+
+
+The previous example of Quay plugin prevents the role role:default/developer from using the Quay scaffolder action.
+Note that permissionMapping contains use, signifying that scaffolder-action resource type permission does not have a permission policy.
+
+Conditional policy defined for Extensions plugin:
+
+
+```json
+{
+  "result": "CONDITIONAL",
+  "roleEntityRef": "role:default/extensions-admin",
+  "pluginId": "extensions",
+  "resourceType": "extensions-plugin",
+  "permissionMapping": ["create"],
+  "conditions": {
+    "rule": "HAS_NAME",
+    "resourceType": "extensions-plugin",
+    "params": { "pluginNames": ["<your_plugin_name>"] }
+  }
+}
+```
+
+
+The previous example of Extensions plugin restricts users in the role:default/extensions-admin to only installing or updating the specified plugin.
+
+Conditional policy defined for Orchestrator plugin:
+
+
+```json
+{
+  "result": "CONDITIONAL",
+  "roleEntityRef": "role:default/workflowUser",
+  "pluginId": "orchestrator",
+  "resourceType": "orchestrator-workflow",
+  "permissionMapping": ["read", "update"],
+  "conditions": {
+    "rule": "IS_ALLOWED_WORKFLOW_ID",
+    "resourceType": "orchestrator-workflow",
+    "params": {
+      "workflowIds": ["greeting"]
+    }
+  }
+}
+```
+
+
+The previous example of Orchestrator plugin restricts users in the role:default/workflowUser to viewing and running only the listed workflows.
+
+* 
+

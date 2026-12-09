@@ -1,0 +1,2881 @@
+# Configure
+
+## Configure core parameters to meet infrastructure requirements
+
+### Configure core parameters to meet infrastructure requirements
+
+Configure the core parameters of your Developer Hub deployment, including default configurations, custom config maps and secrets, routes, TLS connections, and corporate proxy settings.
+
+### Default configurations to establish a deployment foundation
+
+#### Default configurations to establish a deployment foundation
+
+Deploy a standard Red Hat Developer Hub instance, understand its structure, and tailor the instance to meet your needs.
+
+#### Red Hat Developer Hub configuration files overview
+
+Overview of the configuration files and Kubernetes resources used to manage Red Hat Developer Hub instances across different deployment methods.
+
+Developer Hub configuration files fall into two categories based on how they are consumed:
+
+Cluster-provisioned files:: Provisioned as Kubernetes resources, such as config maps or secrets, on the target cluster, typically by platform engineers. These files control the runtime behavior and deployment of your RHDH instance. While the source files can be stored in a Git repository, they must be applied to the cluster to take effect.
+Application-consumed files:: Authored by developers and committed to source repositories. RHDH reads these files directly from Git at runtime to populate the software catalog, execute templates, and build documentation.
+
+##### Cluster-provisioned files
+
+The following table lists configuration files that platform engineers create and provision as Kubernetes resources on the target cluster.
+
+
+
+##### Application-consumed files
+
+The following table lists configuration files that developers author and store in Git repositories. RHDH reads these files directly from Git at runtime.
+
+
+
+#### Application configuration file
+
+The app-config.yaml file is the main Developer Hub configuration file. It controls application behavior including URLs, authentication, catalog sources, database connections, and plugin settings.
+
+The following are key sections in app-config.yaml:
+
+app:: Frontend settings such as the application title and base URL.
+backend:: Backend settings including the base URL, CORS origin, database connection, authentication, and cache.
+auth:: Authentication provider configuration.
+catalog:: Software Catalog locations and entity providers.
+techdocs:: TechDocs builder and storage configuration.
+proxy:: Proxy endpoints for external services.
+permission:: RBAC permission framework configuration.
+
+The app-config.yaml file supports ${VAR_NAME} syntax that resolves at runtime from environment variables. You can inject environment variables through Kubernetes secrets or config maps, which allows you to keep sensitive values such as credentials and tokens out of your configuration files.
+
+You can provision the app-config.yaml file by using either the Operator or the Helm chart:
+
+* With the Operator: on OpenShift Container Platform, the Operator might automatically set app.baseUrl, backend.baseUrl, and backend.cors.origin from the route in the default application configuration. Create a config map containing your app-config.yaml and reference it in the Backstage custom resource.
+* With the Helm chart: set the base URL fields manually. You can inline your configuration in the Helm chart values at appConfig, or reference external config maps through extraAppConfig.
+
+* Provisioning your custom Red Hat Developer Hub configuration
+* Helm chart configuration parameters
+
+#### Backstage custom resource
+
+When you use the Red Hat Developer Hub Operator, the Backstage custom resource is the central deployment configuration. It defines how the Operator creates and manages the Developer Hub instance, and references the config maps and secrets that contain your configuration files.
+
+The following fields control key aspects of the deployment:
+
+spec.application.appConfig.configMaps:: References config maps containing your app-config.yaml files.
+spec.application.dynamicPluginsConfigMapName:: References the config map containing the dynamic-plugins.yaml file.
+spec.application.extraFiles:: Mounts additional config maps, secrets, or PVCs as files in the Developer Hub container.
+spec.application.extraEnvs:: Injects environment variables from config maps, secrets, or inline values.
+spec.application.route:: Controls route or ingress configuration.
+spec.database:: Controls whether the built-in PostgreSQL database is enabled or disabled.
+spec.deployment.patch:: Applies a strategic merge patch to the Deployment resource for advanced customization.
+
+* Configure Red Hat Developer Hub deployment when using the Operator
+* Use the Red Hat Developer Hub Operator to run Developer Hub with your custom configuration
+
+#### Helm chart values file
+
+When you deploy Developer Hub by using the Helm chart, the values.yaml file is the central deployment configuration. It controls how the Helm chart creates Kubernetes resources and can embed application configuration inline.
+
+The following value paths control key aspects of the deployment:
+
+appConfig:: Generates a config map with your application configuration. The Helm chart renders these values into an app-config.yaml config map automatically.
+extraAppConfig:: References external config maps containing additional app-config.yaml files.
+dynamicPlugins.plugins:: Configures the dynamic plugins to enable, disable, or customize.
+
+
+[NOTE]
+----
+Use Helm values for deployment-level concerns, such as images, replicas, resources, and routes. Use app-config.yaml for application behavior, such as authentication, catalogs, and plugins.
+----
+
+* Helm chart configuration parameters
+* Upstream Helm chart migration guide
+
+#### Dynamic plugins configuration file
+
+The dynamic-plugins.yaml file controls which dynamic plugins are enabled in your Developer Hub instance. It defines a list of plugins to install, disable, or configure.
+
+The file contains the following two main sections:
+
+includes:: References a base configuration file (dynamic-plugins.default.yaml) that is included with Developer Hub. This file contains the default plugin configuration.
+plugins:: A list of plugin entries that override or extend the base configuration. Each entry specifies a package (the plugin path), a disabled field (boolean), and an optional pluginConfig section with plugin-specific YAML that is merged into the application configuration.
+
+You can provision the dynamic-plugins.yaml file in different ways depending on your deployment method:
+
+With the Operator:: Create a config map containing the dynamic-plugins.yaml data and reference it in the Backstage custom resource by using spec.application.dynamicPluginsConfigMapName.
+With the Helm chart:: Configure plugins inline by using the dynamicPlugins.plugins Helm values.
+
+* Installing and viewing plugins in Red Hat Developer Hub
+
+#### Configuration precedence
+
+When multiple configuration sources are available, Developer Hub merges them following specific precedence rules. Understanding these rules helps you predict how your configuration files interact.
+
+Review these configuration precedence behaviors:
+
+Application configuration layering:: When you provide multiple app-config.yaml files (for example, through multiple config maps), Developer Hub deep-merges them. Later files override earlier files for the same keys. For object values, the merge is recursive. For array values, the later array replaces the earlier array entirely.
+Dynamic plugins merge behavior:: The plugins list from your configuration merges with the plugins list from the includes file. If both lists contain an entry for the same plugin package, the fields in your configuration override the fields in the includes file.
+Environment variable resolution:: References using the ${VAR_NAME} syntax in any YAML configuration file resolve at runtime from environment variables. If a referenced environment variable is not set, Developer Hub fails to start.
+Operator flavor merging:: When you enable multiple pre-configured settings (for example, Orchestrator and the Intelligent Assistant), the Operator merges their configurations automatically. Settings from both configurations merge without manual intervention.
+
+#### Catalog entity descriptor file
+
+The catalog-info.yaml file is a YAML descriptor that defines catalog entities such as components, APIs, systems, and resources. Developers author this file and commit it to their source repository.
+
+The Software Catalog consumes catalog-info.yaml files through catalog.locations entries in app-config.yaml or through discovery providers (for example, GitHub or GitLab discovery).
+
+Key annotations in catalog-info.yaml control how plugins interact with the entity (for example, backstage.io/techdocs-ref for TechDocs, argocd/app-name for Argo CD).
+
+* Streamline software development and management in Red Hat Developer Hub
+
+#### Software template definition file
+
+The template.yaml file defines a software template that scaffolds new components, repositories, or infrastructure. Developers author this file and store it in a template repository.
+
+Software templates are registered in Developer Hub by adding the template.yaml URL to the catalog.locations section of app-config.yaml.
+
+A template defines input parameters, scaffolding steps, and output actions such as creating a repository or registering a catalog entity.
+
+* Customizing Red Hat Developer Hub
+
+#### TechDocs configuration file
+
+The mkdocs.yml file configures how TechDocs builds documentation from Markdown source files. Developers store this file alongside the docs/ directory in their component repository.
+
+The mkdocs.yml file controls the documentation site structure, navigation, theme, and MkDocs plugins.
+
+The TechDocs plugin in Developer Hub reads this file when building or serving documentation for a catalog entity.
+
+* Manage and consume technical documentation within Red Hat Developer Hub
+
+#### Dynamic plugins cache
+
+The dynamic plugins cache reduces platform boot time by storing already-installed plugins and skipping redundant downloads when the configuration does not change.
+
+When you enable dynamic plugins cache:
+
+* The system calculates a checksum of each plugin's YAML configuration (excluding pluginConfig).
+* The system stores the checksum in a file named dynamic-plugin-config.hash within the plugin's directory.
+* During boot, if a plugin's package reference matches the earlier installation and the checksum does not change, the system skips the download.
+* The system automatically removes plugins that you disabled since the earlier boot.
+
+
+[NOTE]
+----
+To enable the dynamic plugins cache in RHDH, the plugins directory dynamic-plugins-root must be a persistent volume.
+----
+
+#### Default configurations
+
+The Operator creates Kubernetes resources with default configuration that you can customize using the Backstage Custom Resource.
+
+The Operator stores the default configuration in a ConfigMap named rhdh-default-config in the rhdh-operator namespace on OpenShift. This ConfigMap has the YAML manifests that define the foundational structure of the RHDH instance.
+
+You can create a basic RHDH instance by applying an empty Backstage Custom Resource as follows:
+
+
+```yaml
+apiVersion: backstage.redhat.com/v1alpha4
+kind: Backstage
+metadata:
+name: my-rhdh-instance
+namespace: rhdh
+```
+
+
+The Operator automatically creates the following resources in the specified RHDH namespace by default based on the default configuration:
+
+
+
+
+[NOTE]
+----
+{cr-name} is the name of the Backstage Custom Resource, for example 'my-rhdh-instance' in the above example.
+----
+
+#### Automated Operator features
+
+Use the Operator to automate key configuration processes for your Backstage application.
+
+##### Metadata generation
+
+The Operator automatically generates metadata values for default resources at runtime to ensure proper application function.
+
+For all the default resources, the Operator generates metadata.name according to the rules defined in the Default Configuration files, particularly the Resource name column. For example, a Backstage Custom Resource (CR) named mybackstage creates a Kubernetes Deployment resource called backstage-mybackstage.
+
+The Operator generates the following metadata for each resource:
+
+* deployment.yaml
+* spec.selector.matchLabels[rhdh.redhat.com/app] = backstage-{cr-name}
+* spec.template.metadata.labels[rhdh.redhat.com/app] = backstage-{cr-name}
+* service.yaml
+* spec.selector[rhdh.redhat.com/app] = backstage-{cr-name}
+* db-statefulset.yaml
+* spec.selector.matchLabels[rhdh.redhat.com/app] = backstage-psql-{cr-name}
+* spec.template.metadata.labels[rhdh.redhat.com/app] = backstage-psql-{cr-name}
+* db-service.yaml
+* spec.selector[rhdh.redhat.com/app] = backstage-psql-{cr-name}
+
+##### Many resources
+
+Define and create many resources of the same type in a single YAML file by using the --- delimiter to separate resource definitions.
+
+For example, adding the following code snip to pvcs.yaml creates two PersistentVolumeClaims (PVCs) called backstage-{cr-name}-myclaim1 and backstage-{cr-name}-myclaim2 and mounts them to the Backstage container.
+
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: myclaim1
+...
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: myclaim2
+...
+```
+
+
+##### Default base URLs
+
+The Operator automatically sets base URLs for your application based on route parameters and OpenShift cluster ingress domain.
+
+The Operator follows these rules to set the base URLs for your application:
+
+* If the cluster is not OpenShift, the Operator makes no changes.
+* If you explicitly set the spec.application.route.enabled field in your Custom Resource (CR) to false, the Operator makes no changes.
+* If you define spec.application.route.host in the Backstage CR, the Operator sets the base URLs to https&#58;//<spec.application.route.host>.
+* If you specify the spec.application.route.subdomain in the Backstage CR, the Operator sets the base URLs to https&#58;//<spec.application.route.subdomain>.<cluster_ingress_domain>.
+* If you do not set a custom host or subdomain, the Operator sets the base URLs to https&#58;//backstage-<cr_name>-<namespace>.<cluster_ingress_domain>, which is the default domain for the created Route resource.
+
+The Operator updates the following base URLs in the default app-config config map:
+
+* app.baseUrl
+* backend.baseUrl
+* backend.cors.origin
+
+
+[NOTE]
+----
+You can perform these actions on a best-effort basis and only on OpenShift. During an error or on non-OpenShift clusters, you can still override these defaults by providing a custom app-config config map.
+----
+
+#### Time syntax
+
+Use supported time duration formats in Red Hat Developer Hub, including human-readable strings, duration objects, ISO 8601 strings, and cron expressions.
+
+
+
+
+
+
+[WARNING]
+----
+RHDH configuration reader readDurationFromConfig explicitly disallows plain numbers to prevent ambiguity.
+However, specific raw configuration fields, such as direct Node.js HTTP server settings, might strictly require numbers. Always check the specific documentation for the field you are configuring.
+----
+
+#### Pre-configured settings for common use cases
+
+To choose the appropriate configuration for your use case, review the available predefined settings, their infrastructure prerequisites, and minimal Custom Resource examples.
+
+Red Hat Developer Hub Operator 1.10.0 and later includes pre-configured settings for common use cases.
+Each configuration automatically applies required plugins, dependencies, and app-config settings.
+
+
+[IMPORTANT]
+----
+If you reference a custom dynamic-plugins config map using spec.application.dynamicPluginsConfigMapName, custom plugin declarations override matching plugin declarations from spec.flavours based on package name. When you enable a spec.flavours configuration, you can use custom config map entries to customize the plugin settings. When you disable a spec.flavours configuration, the Operator excludes its plugins from the default configuration. Therefore, you must remove or disable those plugins in your custom dynamic-plugins config map, otherwise RHDH still loads them.
+----
+
+
+
+##### Orchestrator
+
+Enable workflow automation with automatic plugin configuration.
+
+Automatically configured components:
+
+* Orchestrator front-end plugin (red-hat-developer-hub-backstage-plugin-orchestrator)
+* Orchestrator backend plugin (red-hat-developer-hub-backstage-plugin-orchestrator-backend)
+* Orchestrator backend module for Scaffolder (red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator)
+* Orchestrator form widgets plugin (red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets)
+* SonataFlow Operator integration
+* Data Index service
+* Job service
+
+Minimal CR example:
+
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub-orchestrator
+spec:
+  flavours:
+    - name: orchestrator
+      enabled: true
+```
+
+
+
+[NOTE]
+----
+This example uses the default local PostgreSQL database.
+For production deployments, Red Hat recommends using an external PostgreSQL database.
+For configuration details, see Configure external PostgreSQL databases.
+----
+
+Prerequisites:
+
+* OpenShift Serverless Operator, Knative Serving, Knative Eventing, and OpenShift Serverless Logic Operator
+* PostgreSQL database (external database recommended for production)
+* Optional: AMQ Streams (Kafka) for event-driven workflows
+
+For detailed steps, see Deploy Red Hat Developer Hub for workflow automation.
+
+##### Developer Hub Intelligent Assistant
+
+Developer Hub Intelligent Assistant is enabled by default in Red Hat Developer Hub 1.10.0 and later. Connect your LLM provider to use AI chat assistance.
+
+Automatically configured components:
+
+* Developer Hub Intelligent Assistant front-end plugin
+* Developer Hub Intelligent Assistant backend plugin
+* Lightspeed Core Service sidecar
+
+Minimal CR example:
+
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+spec:
+  application:
+    extraEnvs:
+      secrets:
+        - name: intelligent-assistant-secrets
+          containers:
+            - lightspeed-core
+```
+
+
+
+[NOTE]
+----
+Developer Hub Intelligent Assistant is enabled by default.
+You do not need to set spec.flavours to enable AI assistance.
+To disable, set spec.flavours: [{name: intelligent-assistant, enabled: false}].
+----
+
+Prerequisites:
+
+* External LLM provider endpoint (OpenAI, Azure OpenAI, or compatible API)
+* LLM API credentials
+
+For complete configuration details, provider-specific guidance, and troubleshooting, see Install and configure Red Hat Developer Hub Intelligent Assistant.
+
+##### Multiple pre-configured settings
+
+Enable both Orchestrator and Developer Hub Intelligent Assistant in a single deployment:
+
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub-full
+spec:
+  flavours:
+    - name: orchestrator
+      enabled: true
+  application:
+    extraEnvs:
+      secrets:
+        - name: intelligent-assistant-secrets
+          containers:
+            - lightspeed-core
+```
+
+
+
+[NOTE]
+----
+Developer Hub Intelligent Assistant is enabled by default, so you only need to explicitly enable Orchestrator.
+Settings from both configurations merge automatically.
+For production deployments with external PostgreSQL database, add the database configuration as shown in Configure external PostgreSQL databases.
+----
+
+You must meet prerequisites for both: OpenShift Serverless components for Orchestrator and external LLM provider for Developer Hub Intelligent Assistant.
+
+### Provision custom config maps and secrets to define platform behavior
+
+#### Provision custom config maps and secrets to define platform behavior
+
+Configure Red Hat Developer Hub by using config maps to mount files and directories and secrets to inject environment variables into your Red Hat OpenShift Container Platform application.
+
+#### Provision your custom configuration
+
+Provision custom config maps and secrets on Red Hat OpenShift Container Platform (RHOCP) to configure Red Hat Developer Hub before running the application.
+
+
+[TIP]
+----
+On Red Hat OpenShift Container Platform, you can skip this step to run Developer Hub with the default config map and secret.
+Your changes on this configuration might get reverted on Developer Hub restart.
+----
+
+* By using the OpenShift CLI (oc), you have access, with developer permissions, to the OpenShift cluster aimed at containing your Developer Hub instance.
+
+1. For security, store your secrets as environment variables values in an OpenShift Container Platform secret, rather than in plain text in your configuration files.
+Collect all your secrets in the secrets.txt file, with one secret per line in KEY=value form.
+
+Enter your authentication secrets.
+2. Author your custom app-config.yaml file.
+This is the main Developer Hub configuration file.
+You need a custom app-config.yaml file to avoid the Developer Hub installer to revert user edits during upgrades.
+When your custom app-config.yaml file is empty, Developer Hub is using default values.
+* To prepare a deployment with the Red Hat Developer Hub Operator on OpenShift Container Platform, you can start with an empty file.
+* To prepare a deployment with the Red Hat Developer Hub Helm chart, or on Kubernetes, enter the Developer Hub base URL in the relevant fields in your app-config.yaml file to ensure proper functionality of Developer Hub.
+The base URL is what a Developer Hub user sees in their browser when accessing Developer Hub.
+The relevant fields are baseUrl in the app and backend sections, and origin in the backend.cors subsection:
+
+Configuring the baseUrl in app-config.yaml:
+
+```yaml
+app:
+  title: Red Hat Developer Hub
+  baseUrl: https://<my_developer_hub_domain>
+
+backend:
+  auth:
+    externalAccess:
+      - type: legacy
+        options:
+          subject: legacy-default-config
+          secret: "${BACKEND_SECRET}"
+  baseUrl: https://<my_developer_hub_domain>
+  cors:
+    origin: https://<my_developer_hub_domain>
+```
+
+* Optionally, enter your configuration such as:
+* Authentication in Red Hat Developer Hub.
+* Authorization in Red Hat Developer Hub.
+* Customization.
+* Configure your OpenShift Container Platform integration.
+3. Author your custom dynamic-plugins.yaml file to enable plugins.
+By default, Developer Hub enables a minimal plugin set, and disables plugins that require configuration or secrets, such as the GitHub repository discovery plugin and the Role-based access control (RBAC) plugin.
+
+Enable the GitHub repository discovery and the RBAC features:
+dynamic.plugins.yaml
+
+```yaml
+includes:
+  - dynamic-plugins.default.yaml
+plugins:
+  - package: ref://backstage-plugin-catalog-backend-module-github
+    enabled: true
+  - package: ref://backstage-community-plugin-rbac
+    enabled: true
+```
+
+4. Provision your custom configuration files to your OpenShift Container Platform cluster.
+1. Create the <my-rhdh-project> project aimed at containing your Developer Hub instance.
+
+```terminal
+$ oc create namespace my-rhdh-project
+```
+
+2. Create config maps for your app-config.yaml and dynamic-plugins.yaml files in the <my-rhdh-project> project.
+
+```terminal
+$ oc create configmap my-rhdh-app-config --from-file=app-config.yaml --namespace=my-rhdh-project
+$ oc create configmap dynamic-plugins-rhdh --from-file=dynamic-plugins.yaml --namespace=my-rhdh-project
+```
+
+
+You can also create the config maps by using the web console.
+3. Provision your secrets.txt file to the my-rhdh-secrets secret in the <my-rhdh-project> project.
+
+```terminal
+$ oc create secret generic my-rhdh-secrets --from-file=secrets.txt --namespace=my-rhdh-project
+```
+
+
+You can also create the secret by using the web console.
+
+* Provision your PostgreSQL database secrets
+* Provision your dynamic plugins config map
+* Provision your RBAC policies config map
+
+#### Deploy a custom configuration using an Operator
+
+Use the Red Hat Developer Hub Operator to deploy Developer Hub with custom configuration by creating a custom resource that mounts config maps and injects secrets.
+
+* By using the OpenShift CLI (oc), you have access, with developer permissions, to the OpenShift Container Platform cluster aimed at containing your Developer Hub instance.
+* Your administrator has installed the Red Hat Developer Hub Operator in the cluster.
+* You have provisioned your custom config maps and secrets in your <my-rhdh-project> project.
+* You have a working default storage class, such as the Elastic Block Store (EBS) storage add-on, configured in your EKS cluster.
+
+1. Author your Backstage CR in a my-rhdh-custom-resource.yaml file to use your custom config maps and secrets.
+
+Minimal my-rhdh-custom-resource.yaml custom resource example:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: my-rhdh-custom-resource
+spec:
+  application:
+    appConfig:
+      mountPath: /opt/app-root/src
+      configMaps:
+         - name: my-rhdh-app-config
+    extraEnvs:
+      secrets:
+         - name: <my_product_secrets>
+    extraFiles:
+      mountPath: /opt/app-root/src
+    route:
+      enabled: true
+  database:
+    enableLocalDb: true
+```
+
+
+my-rhdh-custom-resource.yaml custom resource example with dynamic plugins and RBAC policies config maps, and external PostgreSQL database secrets:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: <my-rhdh-custom-resource>
+spec:
+  application:
+    appConfig:
+      mountPath: /opt/app-root/src
+      configMaps:
+         - name: my-rhdh-app-config
+         - name: rbac-policies
+    dynamicPluginsConfigMapName: dynamic-plugins-rhdh
+    extraEnvs:
+      secrets:
+         - name: <my_product_secrets>
+         - name: my-rhdh-database-secrets
+    extraFiles:
+      mountPath: /opt/app-root/src
+      secrets:
+        - name: my-rhdh-database-certificates-secrets
+          key: postgres-crt.pem, postgres-ca.pem, postgres-key.key
+    route:
+      enabled: true
+  database:
+    enableLocalDb: false
+```
+
+Mandatory fields:: No fields are mandatory.
+You can create an empty Backstage CR and run Developer Hub with the default configuration.
+Optional fields:: 
+spec.application.appConfig.configMaps:: Enter your config map name list.
+
+Mount files in the my-rhdh-app-config config map:
+
+```yaml
+spec:
+  application:
+    appConfig:
+      mountPath: /opt/app-root/src
+      configMaps:
+         - name: my-rhdh-app-config
+```
+
+
+Mount files in the my-rhdh-app-config and rbac-policies config maps:
+
+```yaml
+spec:
+  application:
+    appConfig:
+      mountPath: /opt/app-root/src
+      configMaps:
+         - name: my-rhdh-app-config
+         - name: rbac-policies
+```
+
+spec.application.extraEnvs.envs:: Optionally, enter your additional environment variables that are not secrets, such as your proxy environment variables.
+
+Inject NODE_USE_ENV_PROXY, HTTP_PROXY, HTTPS_PROXY, and NO_PROXY environment variables:
+
+```yaml
+spec:
+  application:
+    extraEnvs:
+      envs:
+        - name: NODE_USE_ENV_PROXY
+          value: '1'
+        - name: HTTP_PROXY
+          value: 'http://10.10.10.105:3128'
+        - name: HTTPS_PROXY
+          value: 'http://10.10.10.106:3128'
+        - name: NO_PROXY
+          value: 'localhost,example.org'
+```
+
+spec.application.extraEnvs.secrets:: Enter your environment variables secret name list.
+
+Inject the environment variables in your Red Hat Developer Hub secret:
+
+```yaml
+spec:
+  application:
+    extraEnvs:
+      secrets:
+         - name: <my_product_secrets>
+```
+
+
+Inject the environment variables in the Red Hat Developer Hub and my-rhdh-database-secrets secrets:
+
+```yaml
+spec:
+  application:
+    extraEnvs:
+      secrets:
+         - name: <my_product_secrets>
+         - name: my-rhdh-database-secrets
+```
+
+
+[NOTE]
+----
+<my_product_secrets> is your preferred Developer Hub secret name, specifying the identifier for your secret configuration within Developer Hub.
+----
+spec.application.extraFiles.secrets:: Enter your certificates files secret name and files list.
+
+Mount the postgres-crt.pem, postgres-ca.pem, and postgres-key.key files contained in the my-rhdh-database-certificates-secrets secret:
+
+```yaml
+spec:
+  application:
+    extraFiles:
+      mountPath: /opt/app-root/src
+      secrets:
+        - name: my-rhdh-database-certificates-secrets
+          key: postgres-crt.pem, postgres-ca.pem, postgres-key.key
+```
+
+spec.database.enableLocalDb:: Enable or disable the local PostgreSQL database.
+
+Disable the local PostgreSQL database generation to use an external postgreSQL database:
+
+```yaml
+spec:
+  database:
+    enableLocalDb: false
+```
+
+
+On a development environment, use the local PostgreSQL database:
+
+```yaml
+spec:
+  database:
+    enableLocalDb: true
+```
+
+spec.deployment:: Optionally, enter your deployment configuration.
+2. Apply your Backstage CR to start or update your Developer Hub instance:
+
+```terminal
+$ oc apply --filename=my-rhdh-custom-resource.yaml --namespace=my-rhdh-project
+```
+
+
+#### Deploy a custom configuration using Helm chart
+
+Use the Red Hat Developer Hub Helm chart to deploy Developer Hub with a custom application configuration file on OpenShift Container Platform.
+
+* By using the OpenShift Container Platform web console, you have access with developer permissions, to an OpenShift Container Platform project named <my-rhdh-project>, aimed at containing your Developer Hub instance.
+* You have uploaded your custom configuration files and secrets in your <my-rhdh-project> project.
+
+1. Configure Helm to use your custom configuration files in Developer Hub.
+1. Go to the Helm tab to see the list of Helm releases.
+2. Click the overflow menu on the Helm release that you want to use and select Upgrade.
+3. Use the YAML view to edit the Helm configuration.
+4. Set the value of the extraAppConfig.configMapRef and extraAppConfig.filename parameters as follows:
+
+```yaml
+extraAppConfig:
+  - configMapRef: my-rhdh-app-config
+    filename: app-config.yaml
+```
+
+5. Click Upgrade.
+
+* Install Developer Hub by using Helm.
+
+### Customize your Red Hat Developer Hub base URL
+
+Change the default Red Hat Developer Hub base URL to match your organization&#8217;s DNS configuration.
+
+* You know your required Developer Hub external URL: https://<my_developer_hub_domain>, and have configured DNS to point to your Red Hat OpenShift Container Platform cluster.
+* Custom Developer Hub configuration.
+
+* In your custom app-config.yaml file, enter your Developer Hub external URL, such as https://<my_developer_hub_domain>.
+app-config.yaml excerpt
+
+```yaml
+app:
+  baseUrl: https://<my_developer_hub_domain>
+backend:
+  baseUrl: https://<my_developer_hub_domain>
+  cors:
+    origin: https://<my_developer_hub_domain>
+```
+
+
+### Configure backend secrets to secure service-to-service communication
+
+Developer Hub uses Kubernetes secrets to store sensitive values such as authentication credentials, backend secrets, and database passwords. The app-config.yaml file references these values through ${VAR_NAME} environment variable substitution.
+
+The following are common secrets used by Developer Hub:
+
+my-rhdh-secrets:: The main Developer Hub secrets containing authentication provider client IDs and secrets, the BACKEND_SECRET, and other sensitive credentials.
+my-rhdh-database-certificates-secrets:: Optional. Contains external PostgreSQL TLS certificates such as postgres-crt.pem, postgres-ca.pem, and postgres-key.key.
+
+To create secrets, author the secret values in a local file (for example, my-rhdh-secrets.txt), then create a Kubernetes secret by running oc create secret generic.
+
+You can provision secrets using either of the following methods:
+
+* With the Operator: Reference secrets in the Backstage custom resource by using the spec.application.extraEnvs.secrets field to inject secrets as environment variables, or the spec.application.extraFiles.secrets field to mount secrets as files, such as, TLS certificates.
+* With the Helm chart: Reference secrets by using the extraEnvFrom field (secretRef) or the extraEnv field with a secretKeyRef. You can also mount secrets as files by using both the extraVolumes and extraVolumeMounts values.
+
+* Using secrets as environment variables in the Kubernetes documentation
+* Provisioning your custom Red Hat Developer Hub configuration
+* Authentication in Red Hat Developer Hub
+
+### Customize Red Hat Developer Hub backend secret
+
+The default Red Hat Developer Hub configuration defines the Developer Hub backend secret for service to service authentication.
+
+You can define your custom Developer Hub backend secret.
+
+* You have added a custom Developer Hub application configuration.
+
+1. To define the Developer Hub backend secret, add to your custom <my_product_secrets>.txt file the BACKEND_SECRET environment variable with a base64 encoded string.
+Use a unique value for each Developer Hub instance.
+
+```yaml
+$ echo > <my_product_secrets>.txt "BACKEND_SECRET=$(node -p 'require("crypto").randomBytes(24).toString("base64")')"
+```
+
+<my_product_secrets>.txt example
+
+```
+BACKEND_SECRET=3E2/rIPuZNFCtYHoxVP8wjriffnN1q/z
+```
+
+2. Add your backend secret to  your custom app-config.yaml file.
+app-config.yaml excerpt defining the backend secret
+
+```yaml
+backend:
+  auth:
+    externalAccess:
+      - type: legacy
+        options:
+          subject: legacy-default-config
+          secret: "${BACKEND_SECRET}"
+```
+
+
+### Inject extra files and variables to secure external service connections
+
+Inject extra files and environment variables into Backstage containers by mounting ConfigMaps and Secrets by using the mountPath field.
+
+* If you do not specify key and mountPath: The system mounts each key or value as a filename or content with a subPath.
+* If you specify key with or without mountPath: The system mounts the specified key or value with a subPath.
+* If you specify only mountPath: The system mounts a directory containing all the keys or values without a subPath.
+* If you do not specify the containers field: The volume mounts only to the backstage-backend container. By default, files mount only to the backstage-backend container. You can also specify other targets, including a list of containers by name (such as dynamic-plugin-install or selectcustom sidecars) or select all containers in the Backstage Pod.
+
+[NOTE]
+----
+* OpenShift Container Platform does not automatically update a volume mounted with subPath. By default, the RHDH Operator monitors these ConfigMaps or Secrets and refreshes the RHDH Pod when changes occur.
+* For security purposes, Red Hat Developer Hub does not give the Operator Service Account read access to Secrets. As a result, mounting files from Secrets without specifying both mountPath and key is not supported.
+----
+
+1. Apply the configuration to your Backstage custom resource (CR). The following code block is an example:
+
+```yaml
+spec:
+  application:
+    extraFiles:
+      mountPath: _<default_mount_path>_
+      configMaps:
+        - name: _<configmap_name_all_entries>_
+        - name: _<configmap_name_single_key>_
+          key: _<specific_file_key>_
+          containers:
+            - "*"
+        - name: _<configmap_name_custom_path>_
+          mountPath: _<custom_cm_mount_path>_
+          containers:
+            - backstage-backend
+            - install-dynamic-plugins
+      secrets:
+        - name: _<secret_name_single_key>_
+          key: _<specific_secret_key>_
+          containers:
+            - install-dynamic-plugins
+        - name: _<secret_name_custom_path>_
+          mountPath: _<custom_secret_mount_path>_
+      pvcs:
+        - name: _<pvc_name_default_path>_
+        - name: _<pvc_name_custom_path>_
+          mountPath: _<custom_pvc_mount_path>_
+    extraEnvs:
+      configMaps:
+        - name: _<configmap_name_env_var>_
+          key: _<env_var_key>_
+          containers:
+            - "*"
+      secrets:
+        - name: _<secret_name_all_envs>_
+      envs:
+        - name: _<static_env_var_name>_
+          value: "_<static_env_var_value>_"
+          containers:
+           - install-dynamic-plugins
+```
+
+
+where:
+spec.application.extraFiles.mountPath:: Specifies the default base mount path for files if you do not set a specific mountPath for a resource (for example, /<default_mount_path>).
+spec.application.extraFiles.configMaps.name:: Mounts all entries from <configmap_name_all_entries> to the default mount path.
+spec.application.extraFiles.configMaps.key:: Mounts **only the specified key (for example, <specific_file_key>.txt) from the ConfigMap.
+spec.application.extraFiles.configMaps.containers:: Targets all containers ("*") for mounting.
+spec.application.extraFiles.configMaps.mountPath:: Overrides the default and mounts all ConfigMap entries as a directory at the specified path (for example, /<custom_cm_mount_path>).
+spec.application.extraFiles.secrets.key:: Mounts only a specific key from the Secret.
+spec.application.extraFiles.secrets.mountPath:: Overrides the default and mounts all Secret entries as a directory at the specified path (for example, /<custom_secret_mount_path>).
+spec.application.extraFiles.pvcs.name:: Mounts the PVC to the default mount path, appending the PVC name (for example, /<default_mount_path>/<pvc_name_default_path>).
+spec.application.extraFiles.pvcs.mountPath:: Overrides the default and mounts the PVC to the specified path (for example, /<custom_pvc_mount_path>).
+spec.application.extraEnvs.configMaps.containers:: Injects the specified ConfigMap key as an environment variable into all containers ("*").
+spec.application.extraEnvs.secrets.name:: Injects all keys from the Secret as environment variables into the default container.
+spec.application.envs.containers:: Targets only the listed container for the static environment variable injection.
+
+[NOTE]
+----
+The following explicit options are supported:
+1. No or an empty field: Mounts only to the backstage-backend container.
+2. * (asterisk) as the first and only array element: Mounts to all containers.
+3. Explicit container names, for example, install-dynamic-plugins: Mounts only to the listed containers.
+----
+
+Verify the files mount with the following correct paths and container targets:
+
+
+
+### Configure mount paths to safely attach default secrets and storage
+
+Configure custom mount paths for Secrets and PVCs by adding the rhdh.redhat.com/mount-path annotation to your resource.
+
+1. To specify a PVC mount path, add the rhdh.redhat.com/mount-path annotation to your configuration file as shown in the following example:
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: <my_claim>
+  annotations:
+    rhdh.redhat.com/mount-path: /mount/path/from/annotation
+```
+
+
+Where:
+<my_claim>:: The PVC to mount.
+rhdh.redhat.com/mount-path:: The mount path for the PVC, in this case the /mount/path/from/annotation directory.
+2. To specify a Secret mount path, add the rhdh.redhat.com/mount-path annotation to your configuration file as shown in the following example:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: <my_secret>
+  annotations:
+    rhdh.redhat.com/mount-path: /mount/path/from/annotation
+```
+
+
+### Mount secrets to specific containers to isolate sensitive data
+
+Mount secrets and PVCs to specific containers by adding the rhdh.redhat.com/containers annotation to your configuration file.
+
+1. To mount Secrets to all containers, set the rhdh.redhat.com/containers annotation to * in your configuration file:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: <my_secret>
+  annotations:
+    rhdh.redhat.com/containers: *
+```
+
+
+[IMPORTANT]
+----
+Set rhdh.redhat.com/containers to * to mount it to all containers in the deployment.
+----
+2. To mount to specific containers, separate the names with commas:
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: <my_claim>
+  annotations:
+    rhdh.redhat.com/containers: "init-dynamic-plugins,backstage-backend"
+```
+
+
+[NOTE]
+----
+This configuration mounts the <my_claim> PVC to the init-dynamic-plugins and backstage-backend containers.
+----
+
+### Patch deployment resources to customize Operator pod specifications
+
+Configure Red Hat Developer Hub deployment by using the spec.deployment.patch field in the Red Hat Developer Hub Operator custom resource to control the Deployment resource.
+
+Create a Backstage CR with the following fields:
+
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+spec:
+  deployment:
+    patch:
+      spec:
+        template:
+```
+
+labels:: Add labels to the Developer Hub pod.
+
+For example, to add the label my=true:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+spec:
+  deployment:
+    patch:
+      spec:
+        template:
+          metadata:
+            labels:
+              my: true
+```
+
+volumes:: 
+
+Add an additional volume named my-volume and mount it under /my/path in the Developer Hub application container.
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+spec:
+  deployment:
+    patch:
+      spec:
+        template:
+          spec:
+            containers:
+              - name: backstage-backend
+                volumeMounts:
+                  - mountPath: /my/path
+                    name: my-volume
+            volumes:
+              - ephemeral:
+                  volumeClaimTemplate:
+                    spec:
+                      storageClassName: "special"
+                name: my-volume
+```
+
+
+Replace the default dynamic-plugins-root volume with a persistent volume claim (PVC) named dynamic-plugins-root.
+Note the $patch: replace directive, otherwise the system adds a new volume.
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+spec:
+  deployment:
+    patch:
+      spec:
+        template:
+          spec:
+            volumes:
+              - $patch: replace
+                name: dynamic-plugins-root
+                persistentVolumeClaim:
+                  claimName: dynamic-plugins-root
+```
+
+cpu request:: Set the CPU request for the Developer Hub application container to 250m.
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+spec:
+  deployment:
+    patch:
+      spec:
+        template:
+          spec:
+            containers:
+              - name: backstage-backend
+                resources:
+                  requests:
+                    cpu: 250m
+```
+
+my-sidecar container:: Add a new my-sidecar sidecar container into the Developer Hub Pod.
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+spec:
+  deployment:
+    patch:
+      spec:
+        template:
+          spec:
+            containers:
+              - name: my-sidecar
+                image: quay.io/my-org/my-sidecar:latest
+```
+
+* Strategic Merge Patch
+
+### Configure TLS connections to encrypt external platform traffic
+
+Configure RHDH with a TLS connection in Kubernetes to ensure secure connections with third-party applications and external databases.
+
+
+[IMPORTANT]
+----
+These features are for Technology Preview only. Technology Preview features are not supported with Red Hat production service level agreements (SLAs), might not be functionally complete, and Red Hat does not recommend using them for production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.
+For more information on Red Hat Technology Preview features, see Technology Preview Features Scope.
+----
+
+* You have set up an Azure Red Hat OpenShift (ARO) cluster with a public CA-signed certificate. For more information about obtaining CA certificates, refer to your vendor documentation.
+* You have created a namespace and setup a service account with proper read permissions on resources.
+
+For example, you can use the following Kubernetes manifest for role-based access control:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: backstage-read-only
+rules:
+  - apiGroups:
+      - '*'
+    resources:
+      - pods
+      - configmaps
+      - services
+      - deployments
+      - replicasets
+      - horizontalpodautoscalers
+      - ingresses
+      - statefulsets
+      - limitranges
+      - resourcequotas
+      - daemonsets
+    verbs:
+      - get
+      - list
+      - watch
+#...
+```
+
+* You have obtained the secret and the service CA certificate associated with your service account.
+* You have created some resources and added annotations to them so the Kubernetes plugin can discover them. You can apply these Kubernetes annotations:
+* backstage.io/kubernetes-id to label components
+* backstage.io/kubernetes-namespace to label namespaces
+
+1. Enable the Kubernetes plugins in the dynamic-plugins-rhdh.yaml file by setting enabled to true:
+
+```yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: dynamic-plugins-rhdh
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      - package: ref://backstage-plugin-kubernetes-backend
+        enabled: true
+      - package: ref://backstage-plugin-kubernetes
+        enabled: true
+        # ...
+```
+
+
+[NOTE]
+----
+The backstage-plugin-kubernetes plugin is currently in Technology Preview. As an alternative, you can use the backstage-community-plugin-topology plugin, which is Generally Available (GA). See the GA plugins reference table for the current OCI reference.
+----
+2. Set the Kubernetes cluster details and configure the catalog sync options in the app-config.yaml configuration file:
+
+```yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: my-rhdh-app-config
+data:
+  "app-config.yaml": |
+  # ...
+  catalog:
+    rules:
+      - allow: [Component, System, API, Resource, Location]
+    providers:
+      kubernetes:
+        openshift:
+          cluster: openshift
+          processor:
+            namespaceOverride: default
+            defaultOwner: guests
+          schedule:
+            frequency:
+              seconds: 30
+            timeout:
+              seconds: 5
+  kubernetes:
+    serviceLocatorMethod:
+      type: 'multiTenant'
+    clusterLocatorMethods:
+      - type: 'config'
+        clusters:
+          - url: <target_cluster_api_server_url>
+            name: openshift
+            authProvider: 'serviceAccount'
+            skipTLSVerify: false
+            skipMetricsLookup: true
+            dashboardUrl: <target_cluster_console_url>
+            dashboardApp: openshift
+            serviceAccountToken: ${K8S_SERVICE_ACCOUNT_TOKEN}
+            caData: ${K8S_CONFIG_CA_DATA}
+            # ...
+```
+
+url:: The base URL to the Kubernetes control plane. You can run the kubectl cluster-info command to get the base URL.
+skipTLSVerify:: Set the value of this parameter to false to enable the verification of the TLS certificate.
+dashboardUrl:: (Optional) The link to the Kubernetes dashboard managing the ARO cluster.
+serviceAccountToken:: (Optional) Pass the service account token by using a K8S_SERVICE_ACCOUNT_TOKEN environment variable that you define in your <my_product_secrets> secret.
+caData:: Pass the CA data by using a K8S_CONFIG_CA_DATA environment variable that you define in your <my_product_secrets> secret.
+3. Save the configuration changes.
+
+1. Run the RHDH application to import your catalog:
+
+```terminal
+$ kubectl -n rhdh-operator get pods -w
+```
+
+2. Verify that the pod log shows no errors for your configuration.
+3. Go to Catalog and check the component page in the Developer Hub instance to verify the cluster connection and the presence of your created resources.
+
+
+[NOTE]
+----
+If you meet connection errors, such as certificate issues or permissions, check the message box in the component page or view the logs of the pod.
+----
+
+### Configure the base URL to route frontend and backend traffic
+
+To secure application traffic with your own certificate, configure the Developer Hub route to use a TLS certificate stored in a Kubernetes secret.
+
+
+[IMPORTANT]
+----
+On Red Hat OpenShift Container Platform 4.18 and earlier, securing a route with an external certificate is a Technology Preview feature that requires enabling the RouteExternalCertificate Feature Gate.
+On Red Hat OpenShift Container Platform 4.19 and later, this feature is Generally Available and does not require a Feature Gate.
+For more information, see Securing routes with external certificates in TLS secrets.
+----
+
+* An OpenShift Container Platform administrator has installed the Red Hat Developer Hub Operator.
+* You have a TLS certificate stored in a Kubernetes secret of type kubernetes.io/tls in the same namespace as your Developer Hub instance, and the certificate is valid for the route host configured in your Backstage custom resource, for example my-rhdh.apps.example.com.
+
+1. Add the spec.application.route.tls.externalCertificateSecretName field to your Backstage custom resource, referencing the name of the secret that contains your TLS certificate:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: my-rhdh
+spec:
+  application:
+    route:
+      enabled: true
+      host: my-rhdh.apps.example.com
+      tls:
+        externalCertificateSecretName: my-rhdh-tls-cert
+```
+
+2. Apply the updated custom resource:
+
+```terminal
+$ oc apply -f my-rhdh.yaml
+```
+
+
+* Verify that the route uses your external certificate:
+
+```terminal
+$ oc get route backstage-$cr_name -o jsonpath='{.spec.tls}' | jq .
+```
+
+
+### HTTP/2 and the front-end connection bottleneck
+
+You can use HTTP/2 to eliminate the HTTP/1.1 six-connection bottleneck that slows page loads in plugin-heavy RHDH deployments by multiplexing browser requests over a single connection. This is most useful during the initial page load, when the browser fetches all plugin assets.
+
+
+[IMPORTANT]
+----
+RHDH does not enable HTTP/2 by default because it requires valid TLS certificates that browsers trust.
+----
+
+Browsers limit HTTP/1.1 to six concurrent connections per origin.
+In plugin-heavy RHDH deployments, the browser must download many JavaScript assets before the page becomes interactive.
+With HTTP/1.1, these downloads queue across the six-connection limit, which can result in page load times of 20 to 30 seconds.
+
+However, enabling HTTP/2 for the entire cluster is not recommended because of connection coalescing.
+Browsers can reuse a single HTTP/2 connection for multiple hostnames if those hostnames resolve to the same IP address and share a TLS certificate.
+When the Red Hat OpenShift Container Platform router terminates TLS for edge routes, it serves multiple services on a shared set of IP addresses, typically with a wildcard certificate.
+Enabling HTTP/2 cluster-wide can therefore cause browsers to misroute requests across services behind the same router.
+
+To avoid this problem, deploy a reverse proxy in front of RHDH.
+The browser TLS connection terminates at the reverse proxy pod.
+Because that pod has its own cluster IP address and serves only the RHDH hostname, connection coalescing with other services does not occur, even with a wildcard certificate.
+
+* Is it possible to enable HTTP/2 on OpenShift? (Red Hat Knowledgebase)
+* Impact of enabling HTTP/2 Ingress connectivity in OpenShift 4 (Red Hat Knowledgebase)
+
+### HTTP/2 TLS requirements
+
+Verify that your environment meets the TLS requirements before you enable HTTP/2 for RHDH.
+
+Your environment must meet the following requirement to enable HTTP/2:
+
+Valid TLS certificate:: You must obtain the TLS certificate from a certificate authority (CA) that the browser trusts. Certificates that the browser does not trust do not enable HTTP/2 negotiation in most browsers.
+
+### Enable HTTP/2 by using a reverse proxy with Helm on OpenShift Container Platform
+
+To enable HTTP/2 for a Helm-based RHDH installation, deploy a reverse proxy in front of RHDH, expose it through a passthrough route, and point RHDH at the reverse proxy URL.
+The reverse proxy terminates TLS and negotiates HTTP/2 with browsers.
+
+* You installed RHDH on OpenShift Container Platform by using the RHDH Helm chart.
+* You installed the oc, helm, and openssl command-line tools.
+* You have a TLS certificate and key for the reverse proxy hostname. For production, use a certificate signed by a certificate authority (CA) that browsers trust.
+
+1. Set namespace and release name environment variables for your installation:
+
+```terminal
+$ export NAMESPACE=<your_rhdh_namespace>
+$ export RELEASE=<your_helm_release_name>
+$ oc project "$NAMESPACE"
+```
+
+2. Get the cluster application domain:
+
+```terminal
+$ export ROUTER_BASE=$(oc get ingress.config.openshift.io/cluster -o jsonpath='{.spec.domain}')
+```
+
+3. Choose a hostname for the reverse proxy. The hostname must be different from your existing RHDH route hostname:
+
+```terminal
+$ export CADDY_HOST="rhdh-h2-${NAMESPACE}.${ROUTER_BASE}"
+```
+
+4. Create a TLS secret from your certificate and key:
+
+```terminal
+$ oc create secret tls tls-certs \
+  --cert=<path_to_tls_crt> \
+  --key=<path_to_tls_key> \
+  -n "$NAMESPACE"
+```
+
+
+[IMPORTANT]
+----
+The TLS secret must be in the same namespace as the reverse proxy workload.
+----
+5. Create a caddy.yaml file that defines the reverse proxy Deployment, ConfigMap, and Service:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: caddy-fronting-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: caddy-fronting-proxy
+  template:
+    metadata:
+      labels:
+        app: caddy-fronting-proxy
+    spec:
+      volumes:
+        - name: caddy-config
+          configMap:
+            name: caddy-reverse-proxy
+            defaultMode: 420
+        - name: certs
+          secret:
+            secretName: tls-certs
+      serviceAccountName: default
+      containers:
+        - name: caddy-reverse-proxy
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "500m"
+            limits:
+              memory: "3Gi"
+              cpu: "1"
+          command:
+            - caddy
+            - run
+            - '--config'
+            - /etc/caddy/Caddyfile
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+              name: proxy
+          imagePullPolicy: Always
+          env:
+            - name: CADDY_ROUTE_HOSTNAME
+              # Set this to the value of the CADDY_HOST variable
+              value: "rhdh-h2-<namespace>.apps.<cluster_domain>"
+            - name: DEVELOPER_HUB_SERVICE_HOST
+              value: "http://<release>-developer-hub.<namespace>.svc.cluster.local:7007"
+          volumeMounts:
+            - name: caddy-config
+              mountPath: /etc/caddy/Caddyfile
+              subPath: Caddyfile
+              readOnly: true
+            - name: certs
+              mountPath: /opt/app-root/certs
+              readOnly: true
+          image: registry.access.redhat.com/hi/caddy:2
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: caddy-reverse-proxy
+data:
+  Caddyfile: |
+    {
+      auto_https disable_redirects
+    }
+
+    https://{$CADDY_ROUTE_HOSTNAME}:8080 {
+      tls /opt/app-root/certs/tls.crt /opt/app-root/certs/tls.key
+
+      @scalprum_chunks {
+        path /api/scalprum/*/static/*.js
+      }
+
+      header @scalprum_chunks {
+        # Cache for 1 year (immutable because the hash changes on new builds)
+        >Cache-Control "public, max-age=31536000, immutable"
+      }
+
+      reverse_proxy {
+        to {$DEVELOPER_HUB_SERVICE_HOST}
+        transport http {
+          versions 1.1
+        }
+      }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy-fronting-proxy
+  labels:
+    app: caddy-fronting-proxy
+spec:
+  type: ClusterIP
+  ports:
+    - name: caddy-fronting-proxy
+      port: 443
+      targetPort: 8080
+  selector:
+    app: caddy-fronting-proxy
+```
+
+
+[IMPORTANT]
+----
+Adjust the resources requests and limits to suit your environment. On resource-constrained clusters, the default values can prevent the reverse proxy pod from being scheduled.
+----
+
+where:
+CADDY_ROUTE_HOSTNAME:: The reverse proxy hostname, which is the value of $CADDY_HOST.
+DEVELOPER_HUB_SERVICE_HOST:: The internal RHDH service URL, in the format http://<release>-developer-hub.<namespace>.svc.cluster.local:7007.
+6. Apply the manifest and wait for the rollout to complete:
+
+```terminal
+$ oc apply -f caddy.yaml -n "$NAMESPACE"
+$ oc rollout status deployment/caddy-fronting-proxy -n "$NAMESPACE" --timeout=5m
+```
+
+7. Create an allow-caddy-ingress.yaml file that defines a network policy to allow the reverse proxy to reach the RHDH backend:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-caddy-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: <your_helm_release_name>
+      app.kubernetes.io/component: backstage
+      app.kubernetes.io/name: developer-hub
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: caddy-fronting-proxy
+      ports:
+        - port: 7007
+          protocol: TCP
+```
+
+8. Apply the network policy and verify that it is created:
+
+```terminal
+$ oc apply -f allow-caddy-ingress.yaml -n "$NAMESPACE"
+$ oc get networkpolicy allow-caddy-ingress -n "$NAMESPACE"
+```
+
+9. Create a passthrough route to expose the reverse proxy externally:
+
+```terminal
+$ oc create route passthrough rhdh-caddy-proxy \
+  --service=caddy-fronting-proxy \
+  --port=caddy-fronting-proxy \
+  --hostname="$CADDY_HOST" \
+  -n "$NAMESPACE"
+```
+
+
+[IMPORTANT]
+----
+Always set the hostname explicitly. If you do not set the hostname, OpenShift Container Platform generates a hostname that does not match your certificate or reverse proxy configuration.
+----
+10. Create a helm-values-caddy.yaml file that points RHDH at the reverse proxy URL and disables the default route, where <caddy_host> is the value of $CADDY_HOST:
+
+```yaml
+host: "<caddy_host>"
+openshift:
+  route:
+    enabled: false
+```
+
+11. Upgrade your Helm release to apply the change. Include the values files that you normally use, followed by the new helm-values-caddy.yaml file:
+
+```terminal
+$ helm upgrade "$RELEASE" redhat-developer-hub \
+  --repo https://charts.openshift.io \
+  --version 2.1.0 \
+  -n "$NAMESPACE" \
+  -f <your_existing_values.yaml> \
+  -f helm-values-caddy.yaml
+```
+
+
+1. Confirm that the reverse proxy negotiates HTTP/2:
+
+```terminal
+$ openssl s_client -connect "${CADDY_HOST}:443" -servername "$CADDY_HOST" -alpn h2,http/1.1 </dev/null 2>&1 | grep -iE 'ALPN|Protocol:'
+```
+
+
+If HTTP/2 is active, the output includes h2.
+2. Confirm that RHDH serves HTTP/2:
+
+```terminal
+$ curl --http2 -sk -o /dev/null -w "http_version=%{http_version}\n" "https://${CADDY_HOST}/"
+```
+
+
+If HTTP/2 is active, the output is http_version=2.
+
+* HTTP/2 TLS requirements
+
+### Enable HTTP/2 by using a reverse proxy with Helm on AKS, EKS, or GKE
+
+To enable HTTP/2 for a Helm-based RHDH installation on AKS, EKS, or GKE, deploy a reverse proxy that terminates TLS and negotiates HTTP/2, and expose it through a cloud load balancer.
+
+* You installed RHDH on AKS, EKS, or GKE by using the RHDH Helm chart.
+* You installed the kubectl, helm, and openssl command-line tools.
+* You have a TLS certificate and key for the reverse proxy hostname. For production, use a certificate signed by a certificate authority (CA) that browsers trust.
+* You can create a DNS A or CNAME record that points the reverse proxy hostname at a cloud load balancer.
+
+1. Set namespace and release name environment variables for your installation:
+
+```terminal
+$ export NAMESPACE=<your_rhdh_namespace>
+$ export RELEASE=<your_helm_release_name>
+$ kubectl config set-context --current --namespace="$NAMESPACE"
+```
+
+2. Optional: Confirm the Helm release, the RHDH service and its port, and the existing Ingress:
+
+```terminal
+$ helm list -n "$NAMESPACE"
+$ kubectl get svc "${RELEASE}-developer-hub" -n "$NAMESPACE" \
+  -o jsonpath='{.spec.ports[*].name}{" -> "}{.spec.ports[*].port}{"\n"}'
+$ kubectl get ingress -n "$NAMESPACE"
+```
+
+
+The RHDH service is <release>-developer-hub and the expected port is 7007.
+3. Choose a hostname for the reverse proxy. The hostname must be different from your existing RHDH Ingress hostname and must match a subject alternative name (SAN) in your TLS certificate:
+
+```terminal
+$ export CADDY_HOST="rhdh-h2.<your_domain>"
+```
+
+4. Create a TLS secret from your certificate and key:
+
+```terminal
+$ kubectl create secret tls tls-certs \
+  --cert=<path_to_tls_crt> \
+  --key=<path_to_tls_key> \
+  -n "$NAMESPACE"
+```
+
+
+[IMPORTANT]
+----
+The TLS secret must be in the same namespace as the reverse proxy workload.
+----
+5. Optional: Verify that the certificate covers the reverse proxy hostname:
+
+```terminal
+$ kubectl get secret tls-certs -n "$NAMESPACE" \
+  -o jsonpath='{.data.tls\.crt}' | base64 -d \
+  | openssl x509 -noout -subject -dates -ext subjectAltName
+```
+
+6. Create a caddy.yaml file that defines the reverse proxy Deployment, ConfigMap, and Service:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: caddy-fronting-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: caddy-fronting-proxy
+  template:
+    metadata:
+      labels:
+        app: caddy-fronting-proxy
+    spec:
+      volumes:
+        - name: caddy-config
+          configMap:
+            name: caddy-reverse-proxy
+            defaultMode: 420
+        - name: certs
+          secret:
+            secretName: tls-certs
+      serviceAccountName: default
+      containers:
+        - name: caddy-reverse-proxy
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "500m"
+            limits:
+              memory: "3Gi"
+              cpu: "1"
+          command:
+            - caddy
+            - run
+            - '--config'
+            - /etc/caddy/Caddyfile
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+              name: proxy
+          imagePullPolicy: Always
+          env:
+            - name: CADDY_ROUTE_HOSTNAME
+              # Set this to the value of the CADDY_HOST variable
+              value: "rhdh-h2.<your_domain>"
+            - name: DEVELOPER_HUB_SERVICE_HOST
+              value: "http://<release>-developer-hub.<namespace>.svc.cluster.local:7007"
+          volumeMounts:
+            - name: caddy-config
+              mountPath: /etc/caddy/Caddyfile
+              subPath: Caddyfile
+              readOnly: true
+            - name: certs
+              mountPath: /opt/app-root/certs
+              readOnly: true
+          image: registry.access.redhat.com/hi/caddy:2
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: caddy-reverse-proxy
+data:
+  Caddyfile: |
+    {
+      auto_https disable_redirects
+    }
+
+    https://{$CADDY_ROUTE_HOSTNAME}:8080 {
+      tls /opt/app-root/certs/tls.crt /opt/app-root/certs/tls.key
+
+      @scalprum_chunks {
+        path /api/scalprum/*/static/*.js
+      }
+
+      header @scalprum_chunks {
+        # Cache for 1 year (immutable because the hash changes on new builds)
+        >Cache-Control "public, max-age=31536000, immutable"
+      }
+
+      reverse_proxy {
+        to {$DEVELOPER_HUB_SERVICE_HOST}
+        transport http {
+          versions 1.1
+        }
+      }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy-fronting-proxy
+  labels:
+    app: caddy-fronting-proxy
+spec:
+  type: ClusterIP
+  ports:
+    - name: caddy-fronting-proxy
+      port: 443
+      targetPort: 8080
+  selector:
+    app: caddy-fronting-proxy
+```
+
+
+[IMPORTANT]
+----
+Adjust the resources requests and limits to suit your environment. On resource-constrained clusters, the default values can prevent the reverse proxy pod from being scheduled.
+----
+
+where:
+CADDY_ROUTE_HOSTNAME:: The reverse proxy hostname, which is the value of $CADDY_HOST.
+DEVELOPER_HUB_SERVICE_HOST:: The internal RHDH service URL, in the format http://<release>-developer-hub.<namespace>.svc.cluster.local:7007.
+7. Apply the manifest and wait for the rollout to complete:
+
+```terminal
+$ kubectl apply -f caddy.yaml -n "$NAMESPACE"
+$ kubectl rollout status deployment/caddy-fronting-proxy -n "$NAMESPACE" --timeout=5m
+```
+
+
+Optional: Check the reverse proxy pods and logs:
+
+```terminal
+$ kubectl get pods -n "$NAMESPACE" -l app=caddy-fronting-proxy
+$ kubectl logs -n "$NAMESPACE" -l app=caddy-fronting-proxy --tail=50
+```
+
+8. Create an allow-caddy-ingress.yaml file that defines a network policy to allow the reverse proxy to reach the RHDH backend:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-caddy-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: <your_helm_release_name>
+      app.kubernetes.io/component: backstage
+      app.kubernetes.io/name: developer-hub
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: caddy-fronting-proxy
+      ports:
+        - port: 7007
+          protocol: TCP
+```
+
+
+[IMPORTANT]
+----
+This network policy is required only if your cluster enforces network policies that restrict traffic to the RHDH pods. To check for existing network policies, run kubectl get networkpolicy -n "$NAMESPACE". If no policies are present, you can skip this step and the next step.
+----
+9. Apply the network policy and verify that it is created:
+
+```terminal
+$ kubectl apply -f allow-caddy-ingress.yaml -n "$NAMESPACE"
+$ kubectl get networkpolicy allow-caddy-ingress -n "$NAMESPACE"
+```
+
+10. Create a caddy-lb-service.yaml file that defines a LoadBalancer service to forward TCP port 443 to the reverse proxy. Add the annotations for your cloud platform:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy-nlb
+  labels:
+    app: caddy-fronting-proxy
+  annotations:
+    # Add the annotations for your cloud platform
+spec:
+  type: LoadBalancer
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8080
+      protocol: TCP
+  selector:
+    app: caddy-fronting-proxy
+```
+
+Use the annotations for your cloud platform:
+EKS (AWS Network Load Balancer):: 
+
+```yaml
+annotations:
+  service.beta.kubernetes.io/aws-load-balancer-type: nlb
+  service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+```
+
+AKS (Azure Load Balancer):: 
+
+```yaml
+annotations:
+  service.beta.kubernetes.io/azure-load-balancer-internal: "false"
+```
+
+
+To use a private load balancer, set the value to "true".
+GKE (Google Cloud external TCP or network load balancer):: 
+
+```yaml
+annotations:
+  cloud.google.com/l4-rbs: "enabled"
+```
+
+[IMPORTANT]
+----
+Use a TCP or network load balancer. Do not attach an HTTP or HTTP(S) Ingress to the reverse proxy, because it prevents the browser from negotiating HTTP/2 with the reverse proxy.
+----
+11. Apply the load balancer service and wait for the external address. Provisioning the external address can take several minutes:
+
+```terminal
+$ kubectl apply -f caddy-lb-service.yaml -n "$NAMESPACE"
+$ kubectl get svc caddy-nlb -n "$NAMESPACE" -w
+```
+
+12. Capture the external address of the load balancer:
+
+```terminal
+$ export LB_HOST=$(kubectl get svc caddy-nlb -n "$NAMESPACE" \
+  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+$ if [ -z "$LB_HOST" ]; then
+  export LB_HOST=$(kubectl get svc caddy-nlb -n "$NAMESPACE" \
+    -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+  fi
+$ echo "$LB_HOST"
+```
+
+13. Create a DNS record that points the reverse proxy hostname at the load balancer address:
+CNAME record:: If $LB_HOST is a hostname, which is typical on EKS, point your reverse proxy hostname at the load balancer hostname.
+A record:: If $LB_HOST is an IP address, which is typical on AKS and GKE, point your reverse proxy hostname at the load balancer IP address.
+14. Optional: Verify that the DNS record resolves:
+
+```terminal
+$ dig +short "$CADDY_HOST"
+```
+
+15. Create a helm-values-caddy.yaml file that points RHDH at the reverse proxy URL and disables the default Ingress, where <caddy_host> is the value of $CADDY_HOST:
+
+```yaml
+host: "<caddy_host>"
+ingress:
+  enabled: false
+```
+
+16. Upgrade your Helm release to apply the change. Include the values files that you normally use, followed by the new values file, where <your_existing_values.yaml> is your existing values file:
+
+```terminal
+$ helm upgrade "$RELEASE" redhat-developer-hub \
+  --repo https://charts.openshift.io \
+  --version 2.1.0 \
+  -n "$NAMESPACE" \
+  -f <your_existing_values.yaml> \
+  -f helm-values-caddy.yaml
+```
+
+
+1. Confirm that the reverse proxy negotiates HTTP/2:
+
+```terminal
+$ openssl s_client -connect "${CADDY_HOST}:443" -servername "$CADDY_HOST" -alpn h2,http/1.1 </dev/null 2>&1 | grep -i ALPN
+```
+
+
+If HTTP/2 is active, the output includes h2.
+2. Confirm that RHDH serves HTTP/2:
+
+```terminal
+$ curl --http2 -sk -o /dev/null -w "http_version=%{http_version}\n" "https://${CADDY_HOST}/"
+```
+
+
+If HTTP/2 is active, the output is http_version=2.
+
+* HTTP/2 TLS requirements
+
+### Enable HTTP/2 by using a reverse proxy with the Operator on OpenShift Container Platform
+
+To enable HTTP/2 for an Operator-based RHDH installation, deploy a reverse proxy in front of RHDH, expose it through a passthrough route, and point RHDH at the reverse proxy URL.
+The reverse proxy terminates TLS and negotiates HTTP/2 with browsers.
+
+* You installed RHDH on OpenShift Container Platform by using the RHDH Operator.
+* You installed the oc and openssl command-line tools.
+* You have a TLS certificate and key for the reverse proxy hostname. For production, use a certificate signed by a certificate authority (CA) that browsers trust.
+
+1. Set namespace and custom resource name environment variables for your installation:
+
+```terminal
+$ export NAMESPACE=<your_rhdh_namespace>
+$ export CR_NAME=<your_backstage_cr_name>
+```
+
+2. Get the cluster application domain:
+
+```terminal
+$ export ROUTER_BASE=$(oc get ingress.config.openshift.io/cluster -o jsonpath='{.spec.domain}')
+```
+
+3. Choose a hostname for the reverse proxy. The hostname must be different from your existing RHDH route hostname:
+
+```terminal
+$ export CADDY_HOST="rhdh-h2-${NAMESPACE}.${ROUTER_BASE}"
+```
+
+4. Create a TLS secret from your certificate and key:
+
+```terminal
+$ oc create secret tls tls-certs \
+  --cert=<path_to_tls_crt> \
+  --key=<path_to_tls_key> \
+  -n "$NAMESPACE"
+```
+
+
+[IMPORTANT]
+----
+The TLS secret must be in the same namespace as the reverse proxy workload.
+----
+5. Optional: Verify that the certificate covers the reverse proxy hostname:
+
+```terminal
+$ oc get secret tls-certs -n "$NAMESPACE" \
+  -o jsonpath='{.data.tls\.crt}' | base64 -d \
+  | openssl x509 -noout -subject -dates -ext subjectAltName
+```
+
+6. Create a caddy.yaml file that defines the reverse proxy Deployment, ConfigMap, and Service:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: caddy-fronting-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: caddy-fronting-proxy
+  template:
+    metadata:
+      labels:
+        app: caddy-fronting-proxy
+    spec:
+      volumes:
+        - name: caddy-config
+          configMap:
+            name: caddy-reverse-proxy
+            defaultMode: 420
+        - name: certs
+          secret:
+            secretName: tls-certs
+      serviceAccountName: default
+      containers:
+        - name: caddy-reverse-proxy
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "500m"
+            limits:
+              memory: "3Gi"
+              cpu: "1"
+          command:
+            - caddy
+            - run
+            - '--config'
+            - /etc/caddy/Caddyfile
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+              name: proxy
+          imagePullPolicy: Always
+          env:
+            - name: CADDY_ROUTE_HOSTNAME
+              # Set this to the value of the CADDY_HOST variable
+              value: "rhdh-h2-<namespace>.apps.<cluster_domain>"
+            - name: DEVELOPER_HUB_SERVICE_HOST
+              value: "http://backstage-<cr_name>.<namespace>.svc.cluster.local:80"
+          volumeMounts:
+            - name: caddy-config
+              mountPath: /etc/caddy/Caddyfile
+              subPath: Caddyfile
+              readOnly: true
+            - name: certs
+              mountPath: /opt/app-root/certs
+              readOnly: true
+          image: registry.access.redhat.com/hi/caddy:2
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: caddy-reverse-proxy
+data:
+  Caddyfile: |
+    {
+      auto_https disable_redirects
+    }
+
+    https://{$CADDY_ROUTE_HOSTNAME}:8080 {
+      tls /opt/app-root/certs/tls.crt /opt/app-root/certs/tls.key
+
+      @scalprum_chunks {
+        path /api/scalprum/*/static/*.js
+      }
+
+      header @scalprum_chunks {
+        # Cache for 1 year (immutable because the hash changes on new builds)
+        >Cache-Control "public, max-age=31536000, immutable"
+      }
+
+      reverse_proxy {
+        to {$DEVELOPER_HUB_SERVICE_HOST}
+        transport http {
+          versions 1.1
+        }
+      }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy-fronting-proxy
+  labels:
+    app: caddy-fronting-proxy
+spec:
+  type: ClusterIP
+  ports:
+    - name: caddy-fronting-proxy
+      port: 443
+      targetPort: 8080
+  selector:
+    app: caddy-fronting-proxy
+```
+
+
+[IMPORTANT]
+----
+Adjust the resources requests and limits to suit your environment. On resource-constrained clusters, the default values can prevent the reverse proxy pod from being scheduled.
+----
+
+where:
+CADDY_ROUTE_HOSTNAME:: The reverse proxy hostname, which is the value of $CADDY_HOST.
+DEVELOPER_HUB_SERVICE_HOST:: The internal RHDH service URL, in the format http://backstage-<cr_name>.<namespace>.svc.cluster.local:80.
+7. Apply the manifest and wait for the rollout to complete:
+
+```terminal
+$ oc apply -f caddy.yaml -n "$NAMESPACE"
+$ oc rollout status deployment/caddy-fronting-proxy -n "$NAMESPACE" --timeout=5m
+```
+
+8. Create an allow-caddy-ingress.yaml file that defines a network policy to allow the reverse proxy to reach the RHDH backend:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-caddy-ingress
+spec:
+  podSelector:
+    matchLabels:
+      rhdh.redhat.com/app: backstage-<cr_name>
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: caddy-fronting-proxy
+      ports:
+        - port: 7007
+          protocol: TCP
+```
+
+9. Apply the network policy and verify that it is created:
+
+```terminal
+$ oc apply -f allow-caddy-ingress.yaml -n "$NAMESPACE"
+$ oc get networkpolicy allow-caddy-ingress -n "$NAMESPACE"
+```
+
+10. Create a passthrough route to expose the reverse proxy externally:
+
+```terminal
+$ oc create route passthrough rhdh-caddy-proxy \
+  --service=caddy-fronting-proxy \
+  --port=caddy-fronting-proxy \
+  --hostname="$CADDY_HOST" \
+  -n "$NAMESPACE"
+```
+
+
+[IMPORTANT]
+----
+Always set the hostname explicitly. If you do not set the hostname, OpenShift Container Platform generates a hostname that does not match your certificate or reverse proxy configuration.
+----
+11. Update your my-rhdh-app-config ConfigMap to point RHDH at the reverse proxy URL, where <caddy_host> is the value of $CADDY_HOST:
+
+```yaml
+app:
+  baseUrl: https://<caddy_host>
+backend:
+  baseUrl: https://<caddy_host>
+  cors:
+    origin: https://<caddy_host>
+```
+
+
+After you update the ConfigMap, the Operator reconciles the change and recreates the RHDH instance automatically.
+12. Disable the Operator-managed route so that traffic is served only through the reverse proxy and no secondary or broken route remains. In your Backstage custom resource, set the following values:
+
+```yaml
+spec:
+  application:
+    route:
+      enabled: false
+```
+
+
+This change removes the previous RHDH hostname so that you access RHDH only through the reverse proxy hostname.
+
+1. Confirm that the reverse proxy negotiates HTTP/2:
+
+```terminal
+$ openssl s_client -connect "${CADDY_HOST}:443" -servername "$CADDY_HOST" -alpn h2,http/1.1 </dev/null 2>&1 | grep -i ALPN
+```
+
+
+If HTTP/2 is active, the output includes h2.
+2. Confirm that RHDH serves HTTP/2:
+
+```terminal
+$ curl --http2 -sk -o /dev/null -w "http_version=%{http_version}\n" "https://${CADDY_HOST}/"
+```
+
+
+If HTTP/2 is active, the output is http_version=2.
+
+* HTTP/2 TLS requirements
+
+### Enable HTTP/2 by using a reverse proxy with the Operator on AKS, EKS, or GKE
+
+To enable HTTP/2 for an Operator-based RHDH installation on AKS, EKS, or GKE, deploy a reverse proxy that terminates TLS and negotiates HTTP/2, and expose it through a cloud load balancer.
+
+* You installed RHDH on AKS, EKS, or GKE by using the RHDH Operator.
+* You installed the kubectl and openssl command-line tools.
+* You have a TLS certificate and key for the reverse proxy hostname. For production, use a certificate signed by a certificate authority (CA) that browsers trust.
+* You can create a DNS A or CNAME record that points the reverse proxy hostname at a cloud load balancer.
+
+1. Set namespace and custom resource name environment variables for your installation:
+
+```terminal
+$ export NAMESPACE=<your_rhdh_namespace>
+$ export CR_NAME=<your_backstage_cr_name>
+$ kubectl config set-context --current --namespace="$NAMESPACE"
+```
+
+2. Optional: Confirm the custom resource, the RHDH service and its port, the existing Ingress, and the app-config config map that the custom resource references:
+
+```terminal
+$ kubectl get backstage "$CR_NAME" -n "$NAMESPACE"
+$ kubectl get svc "backstage-${CR_NAME}" -n "$NAMESPACE" \
+  -o jsonpath='{.spec.ports[?(@.name=="http-backend")].port}{"\n"}'
+$ kubectl get ingress -n "$NAMESPACE"
+$ kubectl get backstage "$CR_NAME" -n "$NAMESPACE" \
+  -o jsonpath='{.spec.application.appConfig.configMaps[*].name}{"\n"}'
+```
+
+
+The RHDH service is backstage-<cr_name> and the expected port is 80 (name: http-backend).
+3. Choose a hostname for the reverse proxy. The hostname must be different from your existing RHDH Ingress hostname and must match a subject alternative name (SAN) in your TLS certificate:
+
+```terminal
+$ export CADDY_HOST="rhdh-h2.<your_domain>"
+```
+
+4. Create a TLS secret from your certificate and key:
+
+```terminal
+$ kubectl create secret tls tls-certs \
+  --cert=<path_to_tls_crt> \
+  --key=<path_to_tls_key> \
+  -n "$NAMESPACE"
+```
+
+
+[IMPORTANT]
+----
+The TLS secret must be in the same namespace as the reverse proxy workload.
+----
+5. Optional: Verify that the certificate covers the reverse proxy hostname:
+
+```terminal
+$ kubectl get secret tls-certs -n "$NAMESPACE" \
+  -o jsonpath='{.data.tls\.crt}' | base64 -d \
+  | openssl x509 -noout -subject -dates -ext subjectAltName
+```
+
+6. Create a caddy.yaml file that defines the reverse proxy Deployment, ConfigMap, and Service:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: caddy-fronting-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: caddy-fronting-proxy
+  template:
+    metadata:
+      labels:
+        app: caddy-fronting-proxy
+    spec:
+      volumes:
+        - name: caddy-config
+          configMap:
+            name: caddy-reverse-proxy
+            defaultMode: 420
+        - name: certs
+          secret:
+            secretName: tls-certs
+      serviceAccountName: default
+      containers:
+        - name: caddy-reverse-proxy
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "500m"
+            limits:
+              memory: "3Gi"
+              cpu: "1"
+          command:
+            - caddy
+            - run
+            - '--config'
+            - /etc/caddy/Caddyfile
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+              name: proxy
+          imagePullPolicy: Always
+          env:
+            - name: CADDY_ROUTE_HOSTNAME
+              # Set this to the value of the CADDY_HOST variable
+              value: "rhdh-h2.<your_domain>"
+            - name: DEVELOPER_HUB_SERVICE_HOST
+              value: "http://backstage-<cr_name>.<namespace>.svc.cluster.local:80"
+          volumeMounts:
+            - name: caddy-config
+              mountPath: /etc/caddy/Caddyfile
+              subPath: Caddyfile
+              readOnly: true
+            - name: certs
+              mountPath: /opt/app-root/certs
+              readOnly: true
+          image: registry.access.redhat.com/hi/caddy:2
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: caddy-reverse-proxy
+data:
+  Caddyfile: |
+    {
+      auto_https disable_redirects
+    }
+
+    https://{$CADDY_ROUTE_HOSTNAME}:8080 {
+      tls /opt/app-root/certs/tls.crt /opt/app-root/certs/tls.key
+
+      @scalprum_chunks {
+        path /api/scalprum/*/static/*.js
+      }
+
+      header @scalprum_chunks {
+        # Cache for 1 year (immutable because the hash changes on new builds)
+        >Cache-Control "public, max-age=31536000, immutable"
+      }
+
+      reverse_proxy {
+        to {$DEVELOPER_HUB_SERVICE_HOST}
+        transport http {
+          versions 1.1
+        }
+      }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy-fronting-proxy
+  labels:
+    app: caddy-fronting-proxy
+spec:
+  type: ClusterIP
+  ports:
+    - name: caddy-fronting-proxy
+      port: 443
+      targetPort: 8080
+  selector:
+    app: caddy-fronting-proxy
+```
+
+
+[IMPORTANT]
+----
+Adjust the resources requests and limits to suit your environment. On resource-constrained clusters, the default values can prevent the reverse proxy pod from being scheduled.
+----
+
+where:
+CADDY_ROUTE_HOSTNAME:: The reverse proxy hostname, which is the value of $CADDY_HOST.
+DEVELOPER_HUB_SERVICE_HOST:: The internal RHDH service URL, in the format http://backstage-<cr_name>.<namespace>.svc.cluster.local:80.
+7. Apply the manifest and wait for the rollout to complete:
+
+```terminal
+$ kubectl apply -f caddy.yaml -n "$NAMESPACE"
+$ kubectl rollout status deployment/caddy-fronting-proxy -n "$NAMESPACE" --timeout=5m
+```
+
+
+Optional: Check the reverse proxy pods and logs:
+
+```terminal
+$ kubectl get pods -n "$NAMESPACE" -l app=caddy-fronting-proxy
+$ kubectl logs -n "$NAMESPACE" -l app=caddy-fronting-proxy --tail=50
+```
+
+8. Create an allow-caddy-ingress.yaml file that defines a network policy to allow the reverse proxy to reach the RHDH backend:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-caddy-ingress
+spec:
+  podSelector:
+    matchLabels:
+      rhdh.redhat.com/app: backstage-<cr_name>
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: caddy-fronting-proxy
+      ports:
+        - port: 7007
+          protocol: TCP
+```
+
+
+The Operator creates network policies that restrict traffic to the RHDH pods. Because the reverse proxy runs in a separate pod, it requires this rule to proxy requests to RHDH.
+9. Apply the network policy and verify that it is created:
+
+```terminal
+$ kubectl apply -f allow-caddy-ingress.yaml -n "$NAMESPACE"
+$ kubectl get networkpolicy allow-caddy-ingress -n "$NAMESPACE"
+```
+
+10. Create a caddy-lb-service.yaml file that defines a LoadBalancer service to forward TCP port 443 to the reverse proxy. Add the annotations for your cloud platform:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: caddy-nlb
+  labels:
+    app: caddy-fronting-proxy
+  annotations:
+    # Add the annotations for your cloud platform
+spec:
+  type: LoadBalancer
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8080
+      protocol: TCP
+  selector:
+    app: caddy-fronting-proxy
+```
+
+Use the annotations for your cloud platform:
+EKS (AWS Network Load Balancer):: 
+
+```yaml
+annotations:
+  service.beta.kubernetes.io/aws-load-balancer-type: nlb
+  service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+```
+
+AKS (Azure Load Balancer):: 
+
+```yaml
+annotations:
+  service.beta.kubernetes.io/azure-load-balancer-internal: "false"
+```
+
+
+To use a private load balancer, set the value to "true".
+GKE (Google Cloud external TCP or network load balancer):: 
+
+```yaml
+annotations:
+  cloud.google.com/l4-rbs: "enabled"
+```
+
+[IMPORTANT]
+----
+Use a TCP or network load balancer. Do not attach an HTTP or HTTP(S) Ingress to the reverse proxy, because it prevents the browser from negotiating HTTP/2 with the reverse proxy.
+----
+11. Apply the load balancer service and wait for the external address. Provisioning the external address can take several minutes:
+
+```terminal
+$ kubectl apply -f caddy-lb-service.yaml -n "$NAMESPACE"
+$ kubectl get svc caddy-nlb -n "$NAMESPACE" -w
+```
+
+12. Capture the external address of the load balancer:
+
+```terminal
+$ export LB_HOST=$(kubectl get svc caddy-nlb -n "$NAMESPACE" \
+  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+$ if [ -z "$LB_HOST" ]; then
+  export LB_HOST=$(kubectl get svc caddy-nlb -n "$NAMESPACE" \
+    -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+  fi
+$ echo "$LB_HOST"
+```
+
+13. Create a DNS record that points the reverse proxy hostname at the load balancer address:
+CNAME record:: If $LB_HOST is a hostname, which is typical on EKS, point your reverse proxy hostname at the load balancer hostname.
+A record:: If $LB_HOST is an IP address, which is typical on AKS and GKE, point your reverse proxy hostname at the load balancer IP address.
+14. Optional: Verify that the DNS record resolves:
+
+```terminal
+$ dig +short "$CADDY_HOST"
+```
+
+15. Update your my-rhdh-app-config ConfigMap to point RHDH at the reverse proxy URL, where <caddy_host> is the value of $CADDY_HOST:
+
+```yaml
+app:
+  baseUrl: https://<caddy_host>
+backend:
+  baseUrl: https://<caddy_host>
+  cors:
+    origin: https://<caddy_host>
+```
+
+
+After you update the ConfigMap, the Operator reconciles the change and recreates the RHDH instance automatically.
+16. List your existing Ingress resources:
+
+```terminal
+$ kubectl get ingress -n "$NAMESPACE"
+```
+
+17. Delete your previous Ingress so that traffic is served only through the reverse proxy:
+
+```terminal
+$ kubectl delete ingress <your_existing_ingress_name> -n "$NAMESPACE"
+```
+
+
+Alternatively, if you still need the previous Ingress for another purpose, keep it in place and remove the DNS record for its hostname instead.
+
+1. Confirm that the reverse proxy negotiates HTTP/2:
+
+```terminal
+$ openssl s_client -connect "${CADDY_HOST}:443" -servername "$CADDY_HOST" -alpn h2,http/1.1 </dev/null 2>&1 | grep -i ALPN
+```
+
+
+If HTTP/2 is active, the output includes h2.
+2. Confirm that RHDH serves HTTP/2:
+
+```terminal
+$ curl --http2 -sk -o /dev/null -w "http_version=%{http_version}\n" "https://${CADDY_HOST}/"
+```
+
+
+If HTTP/2 is active, the output is http_version=2.
+
+* HTTP/2 TLS requirements
+
+### Configure HTTP server timeouts
+
+Adjust HTTP server timeouts to prevent connection drops behind load balancers or when handling long-running API requests.
+
+If your Red Hat Developer Hub (RHDH) instance is deployed behind a load balancer or reverse proxy, you might need to adjust the backend HTTP server timeouts.
+For example, if the load balancer closes idle connections before the RHDH backend does, clients might experience unexpected disconnects.
+Similarly, long-running operations such as large catalog imports or slow upstream API calls might require longer request timeouts.
+
+* In your app-config.yaml configuration file, add or update the backend.server section:
+
+```yaml
+backend:
+  server:
+    keepAliveTimeout:
+      minutes: 1
+    headersTimeout:
+      minutes: 2
+    requestTimeout:
+      minutes: 1
+    timeout:
+      minutes: 5
+    maxHeadersCount: 2000
+    maxRequestsPerSocket: 100
+```
+
+
+Where:
+keepAliveTimeout:: Maximum time an idle keep-alive connection stays open before the server closes it. Set this higher than your load balancer's idle timeout to avoid premature disconnects.
+headersTimeout:: Maximum time allowed to receive the complete HTTP request headers. Must be greater than keepAliveTimeout.
+requestTimeout:: Maximum time allowed for the entire HTTP request, including headers and body.
+timeout:: Socket inactivity timeout. Maximum time a socket can remain idle before being closed.
+maxHeadersCount:: Maximum number of incoming HTTP headers allowed per request.
+maxRequestsPerSocket:: Maximum number of requests a socket can handle before the connection is closed.
+
+When these settings are not configured, the Node.js defaults apply.
+Timeout values support multiple formats, including human-readable strings, duration objects, and ISO 8601 duration strings.
+For more information, see Time syntax in Red Hat Developer Hub.
+
+* Verify that long-running requests or idle connections behave as expected with the new timeout values.
+
+* Time syntax in Red Hat Developer Hub
+* Override Core Backend Service Configuration
+
+### Configure the dynamic plugins cache
+
+Configure the dynamic plugins cache by setting pull policy and download parameters in the dynamic-plugins.yaml file.
+
+* To configure the dynamic plugins cache, set the following optional dynamic plugin cache parameters in your dynamic-plugins.yaml file:
+pullPolicy: IfNotPresent (default):: Download the artifact if it is not already present in the dynamic-plugins-root folder, without checking image digests.
+pullPolicy: Always:: Compare the image digest in the remote registry and downloads the artifact if it has changed, even if Developer Hub has already downloaded the plugin before.
+
+When applied to the Node Package Manager (NPM) downloading method, download the remote artifact without a digest check.
+
+Example dynamic-plugins.yaml file configuration to download the remote artifact without a digest check:
+
+```yaml
+plugins:
+  - disabled: false
+    pullPolicy: Always
+    package: 'oci://quay.io/example-org/example-plugin:v1.0.0'
+```
+
+forceDownload: false (default):: Older option to download the artifact if it is not already present in the dynamic-plugins-root folder, without checking image digests.
+forceDownload: true:: Older option to force a reinstall of the plugin, bypassing the cache.
+
+[NOTE]
+----
+The pullPolicy option takes precedence over the forceDownload option.
+The forceDownload option might become deprecated in a future Developer Hub release.
+----
+
+### Optimize Operator memory usage for large clusters
+
+In large clusters, the Red Hat Developer Hub Operator can consume substantial memory because the cache loads metadata for all Secrets and ConfigMaps cluster-wide. You can enable cache-level label filtering to restrict caching to only relevant resources.
+
+
+[IMPORTANT]
+----
+Enabling cache label filtering is a breaking change. After activation, every Secret and ConfigMap that the Operator manages must carry the rhdh.redhat.com/external-config: "true" label. Any existing Developer Hub instances that reference unlabeled resources stop working until you add the required label to those resources.
+----
+
+* An OpenShift Container Platform administrator has installed the Red Hat Developer Hub Operator.
+* You have identified the secrets and config maps that your Developer Hub instances reference.
+
+1. To enable cache-level label filtering, edit the Operator subscription and add the ENABLE_CACHE_LABEL_FILTER environment variable.
+
+```yaml
+spec:
+  config:
+    env:
+      - name: "ENABLE_CACHE_LABEL_FILTER"
+        value: "true"
+```
+
+
+Alternatively, edit the ClusterServiceVersion (CSV) resource to add the --enable-cache-label-filter command-line flag to the manager container:
+
+```yaml
+spec:
+  template:
+    spec:
+      containers:
+      - name: manager
+        args:
+        - --enable-cache-label-filter
+```
+
+2. Label every secret and config map that your Developer Hub instances reference.
+This includes all resources listed in your Backstage custom resource under spec.application.
+
+```terminal
+$ oc label secret <secret_name> rhdh.redhat.com/external-config=true -n <namespace>
+$ oc label configmap <configmap_name> rhdh.redhat.com/external-config=true -n <namespace>
+```
+
+
+Alternatively, add the label directly in the resource YAML:
+
+```yaml
+metadata:
+  name: <resource_name>
+  labels:
+    rhdh.redhat.com/external-config: "true"
+```
+
+
+* Verify that the Operator pod restarts and that your Developer Hub instances are running after enabling cache label filtering:
+
+```terminal
+$ oc get pods -n rhdh-operator
+```
+
+
+### Fix 404 error after cached dynamic plugins configuration change
+
+When many Developer Hub replicas share a single dynamic plugins cache PVC, updating configurations with the Operator can trigger temporary 404 errors. This occurs because the replicas might access inconsistent cache states during the update process, before all replicas have synchronized.
+
+The solution is to use an individual cache per pod.
+
+* Your API version is v1alpha5 or later.
+
+1. In the Backstage Custom Resource (CR) file, set spec.deployment to use the optional StatefulSet as a resource kind. For example:
+
+```terminal
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: <CR_name>
+...
+spec:
+ deployment:
+  kind: StatefulSet
+  patch:
+   spec:
+     replicas: 2
+     template:
+       spec:
+         volumes:
+           - $patch: replace
+             name: dynamic-plugins-root
+             persistentVolumeClaim:
+               claimName: dynamic-plugins-root
+     volumeClaimTemplates:
+       - apiVersion: v1
+         kind: PersistentVolumeClaim
+         metadata:
+           name: dynamic-plugins-root
+         spec:
+           accessModes:
+             - ReadWriteOnce
+           resources:
+             requests:
+               storage: 1Gi
+```
+
+
+[NOTE]
+----
+Using StatefulSet with a single replica can lead to downtime, while the application deletes the old pod and creates a new pod.
+----
+2. Wait a few minutes until the Operator reconciles the CR and the StatefulSet resource is ready.
+3. If you are updating an existing CR, remove the earlier Deployment resource from the cluster:
+
+```terminal
+oc delete deployment -l app.kubernetes.io/instance=<CR_name>
+```
+
+
+[NOTE]
+----
+The same requirement applies for changing the resource kind from StatefulSet to Deployment. You must manually delete the resource created before from the cluster, because the Operator does not automatically remove the legacy resource.
+----
+
+### Configure corporate proxy settings to enable external network access
+
+#### Configure corporate proxy settings to enable external network access
+
+In a network restricted environment, configure Red Hat Developer Hub to use your proxy to access remote network resources.
+
+You can run the Developer Hub application behind a corporate proxy by setting environment variables before starting the application:
+
+NODE_USE_ENV_PROXY:: Set to 1 to enable Node.js built-in proxy support in the backend.
+HTTP_PROXY:: Denotes the proxy to use for HTTP requests.
+HTTPS_PROXY:: Denotes the proxy to use for HTTPS requests.
+NO_PROXY:: Set the environment variable to bypass the proxy for certain domains. The variable value is a comma-separated list of hostnames or IP addresses that do not require the proxy, even if you specify one.
+
+#### Node.js built-in proxy support for backend network access
+
+Enable Node.js built-in proxy support so the RHDH backend honors standard proxy environment variables.
+
+In a network-restricted environment, the RHDH backend is the component most likely to require proxy configuration. Browser or operating system proxy settings do not apply to backend outbound requests.
+
+Node.js provides built-in support for proxy environment variables. When enabled, native fetch(), node:http, and node:https respect the standard HTTP_PROXY, HTTPS_PROXY, and NO_PROXY environment variables without additional packages. For details, see the Node.js enterprise network configuration documentation.
+
+To enable built-in proxy support, set NODE_USE_ENV_PROXY to 1 along with your proxy settings before starting Developer Hub:
+
+
+```bash
+export NODE_USE_ENV_PROXY=1
+export HTTP_PROXY=http://username:password@proxy.example.net:8888
+export HTTPS_PROXY=http://username:password@proxy.example.net:8888
+export NO_PROXY=localhost,127.0.0.1,.internal.company.com
+```
+
+
+Set the same variables on every workload that makes outbound network requests, including the main backend container and the dynamic plugin installation init container.
+
+Compatibility with third-party HTTP clients
+
+Most RHDH backend code uses native fetch(), which works with Node.js proxy settings when NODE_USE_ENV_PROXY=1 is set. Some plugins still use node-fetch or cross-fetch. These libraries delegate to node:http and node:https and do not set a custom HTTP agent by default, so Node.js proxy settings apply to them as well.
+
+The exception is code that passes a custom agent to HTTP clients (for example, the Kubernetes plugins, which use TLS client certificates for cluster APIs). In those cases, the custom agent takes precedence and the built-in proxy is bypassed. This is usually desirable because those connections target specific cluster endpoints directly.
+
+#### The NO_PROXY exclusion rules
+
+Configure NO_PROXY to bypass the proxy for specific hostnames, IP addresses, and port numbers when using Developer Hub.
+
+
+[NOTE]
+----
+The default value for NO_PROXY in RHDH is localhost,127.0.0.1. If you want to override it, include at least localhost or localhost:7007 in the list. Otherwise, the RHDH backend might fail.
+----
+
+Matching follows these rules:
+
+* NO_PROXY=* will bypass the proxy for all requests.
+* Space and commas might separate the entries in the NO_PROXY list. For example, NO_PROXY="localhost,example.com", or NO_PROXY="localhost example.com", or NO_PROXY="localhost, example.com" would have the same effect.
+* If NO_PROXY has no entries, configuring the HTTP(S)_PROXY settings makes the backend send all requests through the proxy.
+* The backend does not perform a DNS lookup to decide if a request should bypass the proxy or not. For example, if DNS resolves example.com to 1.2.3.4, setting NO_PROXY=1.2.3.4 has no effect on requests sent to example.com. Only requests sent to the IP address 1.2.3.4 bypass the proxy.
+* If you add a port after the hostname or IP address, the request must match both the host/IP and port to bypass the proxy. For example, NO_PROXY=example.com:1234 would bypass the proxy for requests to http(s)://example.com:1234, but not for requests on other ports, such as http(s)://example.com.
+* If you do not specify a port after the hostname or IP address, all requests to that host/IP address will bypass the proxy regardless of the port. For example, NO_PROXY=localhost would bypass the proxy for requests sent to URLs such as http(s)://localhost:7077 and http(s)://localhost:8888.
+* IP Address blocks in CIDR notation will not work. So setting NO_PROXY=10.11.0.0/16 will not have any effect, even if the backend sends a request to an IP address in that block.
+* Supports only IPv4 addresses. IPv6 addresses such as ::1 will not work.
+* Generally, the proxy is only bypassed if the hostname is an exact match for an entry in the NO_PROXY list. The only exceptions are entries that start with a dot (.) or with a wildcard (*). In such a case, bypass the proxy if the hostname ends with the entry.
+
+
+[NOTE]
+----
+List the domain and the wildcard domain if you want to exclude a given domain and all its subdomains. For example, you would set NO_PROXY=example.com,.example.com to bypass the proxy for requests sent to http(s)://example.com and http(s)://subdomain.example.com.
+----
+
+#### Configure proxy settings in Operator deployment
+
+Configure proxy settings for Operator-based deployments by setting environment variables in the ConfigMap or custom resource file.
+
+* As a cluster administrator with access to the Operator namespace, you can configure the proxy variables in the Operator's default ConfigMap file. This configuration applies the proxy settings to all the users of the Operator.
+* As a developer, you can configure the proxy variables in a custom resource (CR) file. This configuration applies the proxy settings to the RHDH application created from that CR.
+
+* You have installed the Red Hat Developer Hub application.
+
+1. Perform one of the following steps based on your role:
+2. As an administrator, set the proxy information in the Operator's default ConfigMap file:
+1. Search for a ConfigMap file named backstage-default-config in the default namespace rhdh-operator and open it.
+2. Find the deployment.yaml key.
+3. Set the value of the NODE_USE_ENV_PROXY, HTTP_PROXY, HTTPS_PROXY, and NO_PROXY environment variables in the Deployment spec as shown in the following example:
+
+```yaml
+# ...
+  deployment.yaml: |-
+    apiVersion: apps/v1
+    kind: Deployment
+    spec:
+      template:
+        spec:
+          # ...
+          initContainers:
+            - name: install-dynamic-plugins
+              # ...
+              env:
+                - name: NPM_CONFIG_USERCONFIG
+                  value: /opt/app-root/src/.npmrc.dynamic-plugins
+                - name: NODE_USE_ENV_PROXY
+                  value: '1'
+                - name: HTTP_PROXY
+                  value: 'http://10.10.10.105:3128'
+                - name: HTTPS_PROXY
+                  value: 'http://10.10.10.106:3128'
+                - name: NO_PROXY
+                  value: 'localhost,example.org'
+              # ...
+          containers:
+            - name: backstage-backend
+              # ...
+              env:
+                - name: APP_CONFIG_backend_listen_port
+                  value: "7007"
+                - name: NODE_USE_ENV_PROXY
+                  value: '1'
+                - name: HTTP_PROXY
+                  value: 'http://10.10.10.105:3128'
+                - name: HTTPS_PROXY
+                  value: 'http://10.10.10.106:3128'
+                - name: NO_PROXY
+                  value: 'localhost,example.org'
+```
+
+3. As a developer, set the proxy information in your Backstage CR file as shown in the following example:
+
+```yaml
+spec:
+  # ...
+  application:
+    extraEnvs:
+      envs:
+        - name: NODE_USE_ENV_PROXY
+          value: '1'
+        - name: HTTP_PROXY
+          value: 'http://10.10.10.105:3128'
+        - name: HTTPS_PROXY
+          value: 'http://10.10.10.106:3128'
+        - name: NO_PROXY
+          value: 'localhost,example.org'
+```
+
+4. Save the configuration changes.
+
+#### Configure proxy settings in Helm deployment
+
+Configure proxy settings for Helm-based deployments by setting environment variables in the Helm configuration file.
+
+* You have installed the Red Hat Developer Hub application.
+
+1. Set the proxy information in your Helm configuration file:
+
+```yaml
+extraEnv:
+  - name: NODE_USE_ENV_PROXY
+    value: '1'
+  - name: HTTP_PROXY
+    value: '<http_proxy_url>'
+  - name: HTTPS_PROXY
+    value: '<https_proxy_url>'
+  - name: NO_PROXY
+    value: '<no_proxy_settings>'
+```
+
+
+Where,
+NODE_USE_ENV_PROXY:: Set to 1 to enable Node.js built-in proxy support in the backend.
+<http_proxy_url>:: Denotes a variable that you must replace with the HTTP proxy URL.
+<https_proxy_url>:: Denotes a variable that you must replace with the HTTPS proxy URL.
+<no_proxy_settings>:: Denotes a variable that you must replace with comma-separated URLs, which you want to exclude from proxying, for example, <example1>.com,<example2>.com.
+
+For example:
+
+```yaml
+extraEnv:
+  - name: NODE_USE_ENV_PROXY
+    value: '1'
+  - name: HTTP_PROXY
+    value: 'http://10.10.10.105:3128'
+  - name: HTTPS_PROXY
+    value: 'http://10.10.10.106:3128'
+  - name: NO_PROXY
+    value: 'localhost,example.org'
+```
+
+2. Save the configuration changes.
+

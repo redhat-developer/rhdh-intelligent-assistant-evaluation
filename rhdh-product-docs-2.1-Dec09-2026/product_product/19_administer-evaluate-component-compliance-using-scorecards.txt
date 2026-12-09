@@ -1,0 +1,1211 @@
+# Administer
+
+## Evaluate component compliance using Scorecards
+
+### Component health and compliance monitoring using Scorecards
+
+
+[IMPORTANT]
+----
+This section describes Developer Preview features in the Scorecard plugin. Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+Use the Scorecard plugin to achieve the following goals:
+
+* Identify and prioritize risks: Use unified health data to make faster remediation decisions.
+* Maintain security standards: Automatically surface compliance gaps to enforce best practices.
+* Streamline workflows: Access all metrics in RHDH to reduce development overhead.
+* Standardize service quality: Define and measure consistent health criteria across the organization.
+
+![Scorecard plugin sample view showing component health metrics]
+
+### Supported Scorecard metric providers
+
+The Scorecard plugin gathers data from third-party systems through metric providers. Use the following table to identify which metrics are available for each supported provider.
+
+
+
+For information about customizing metric thresholds, see Scorecard metric thresholds.
+
+### Set up Scorecards
+
+#### Set up Scorecards
+
+Enable the Scorecards plugin and configure role-based access control to restrict metric visibility and administration. Initial setup establishes who can view compliance data and who can modify metric configurations.
+
+#### Enable Scorecards
+
+To monitor component health and quality in RHDH, you must enable the Scorecard plugin in your configuration.
+
+* You have added a custom Developer Hub application configuration.
+
+* Add the following configuration in your RHDH dynamic-plugin-config.yaml file:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard:<tag>
+    disabled: false
+    pluginConfig:
+      dynamicPlugins:
+        frontend:
+          red-hat-developer-hub.backstage-plugin-scorecard:
+            entityTabs:
+              - path: '/scorecard'
+                title: Scorecard
+                mountPoint: entity.page.scorecard
+            mountPoints:
+              - mountPoint: entity.page.scorecard/cards
+                importName: EntityScorecardContent
+                config:
+                  layout:
+                    gridColumn: 1 / -1
+                  if:
+                    allOf:
+                      - isKind: component
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend:<tag>
+    disabled: false
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+1. Find your Backstage version in the RHDH release notes preface.
+2. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+
+#### Configure RBAC by using the CSV file
+
+You can grant read access to Scorecard metrics by adding permission policies to your role-based access control (RBAC) comma-separated values (CSV) file.
+
+* You have enabled RBAC and assigned a policy administrator role.
+* You have added scorecard to the list of authorized plugins under your permission.rbac.pluginsWithPermission configuration.
+
+1. Add the following policy to your CSV file so that users can view metrics:
+
+```csv
+g, user:default/<YOUR_USERNAME>, role:default/scorecard-viewer
+p, role:default/scorecard-viewer, scorecard.metric.read, read, allow
+p, role:default/scorecard-viewer, catalog.entity.read, read, allow
+```
+
+
+See Permission policies reference.
+2. Optional: Restrict access to specific metrics by defining a conditional policy in the rbac-conditional-policies.yaml file as described in Defining conditional policies:
+
+```yaml
+result: CONDITIONAL
+roleEntityRef: "role:default/scorecard-viewer"
+pluginId: scorecard
+resourceType: scorecard-metric
+permissionMapping:
+  - read
+conditions:
+  rule: HAS_METRIC_ID
+  resourceType: scorecard-metric
+  params:
+    metricIds: [<your_metric_id>]
+```
+
+
+where:
+metricIds:: Enter the metric ID for user access, such as github.openPRs.
+
+With this policy, users can read only the specified metrics. Access to all other metrics is restricted.
+
+* Verify that the user can view Scorecard metrics in RHDH.
+
+#### Configure RBAC using the Web UI
+
+You can grant read access to Scorecard metrics by using the RBAC Web UI in RHDH.
+
+* You have added a custom Developer Hub application configuration.
+* You have added scorecard to the list of authorized plugins under your permission.rbac.pluginsWithPermission configuration.
+
+1. In the Red Hat Developer Hub navigation menu, go to Administration > RBAC.
+2. Select or create the Role for Scorecard access.
+3. In the Add permission policies section, select Scorecard from the plugins list.
+4. Expand the Scorecard entry, select policy with the following details, and click Next:
+* Name: scorecard.metric.read
+* Permission: read
+![The RBAC UI showing the scorecard.metric.read permission selected for a role]
+5. Optional: Restrict access to specific metrics:
+1. In the Add permission policies step, select the following:
+* Name: scorecard.metrics.read
+* Permission: Read
+2. Click Use advanced customized permissions to allow access to specific parts of the selected resource type under Actions.
+3. Select the HAS_METRIC_ID rule and specify the plugin IDs, using commas to separate multiple IDs.
+
+* Verify that the user can view Scorecard metrics in RHDH.
+
+### Install and configure Scorecards
+
+#### Install and configure Scorecards
+
+Integrate external metric providers to populate Scorecard data from your existing development tools. Each provider connection enables specific health metrics that reflect real-time project activity.
+
+#### Integrate GitHub health metrics
+
+You can configure the GitHub Scorecard plugin to display repository metrics in your RHDH catalog. With this integration, you can monitor component health and security risks directly from Red Hat Developer Hub.
+
+You can grant RHDH access to the GitHub API by using a GitHub App or a GitHub token.
+
+
+[IMPORTANT]
+----
+For long-lived integrations or organizational access, you must use a GitHub App.
+----
+
+* You have installed your RHDH instance.
+* You have installed the Scorecard images.
+* Optional: If you choose the GitHub App option, you must have permissions in GitHub to create and manage a GitHub App.
+* You have added a custom Developer Hub application configuration.
+
+1. Grant GitHub API access: Create one of the following authentication methods:
+* Configure by using a GitHub App.
+1. Create a GitHub App with the required permissions (Read-only for Contents to allow reading repositories).
+
+[NOTE]
+----
+You must install the GitHub App on the organization (or user account) that owns repositories you want access to, granting it the necessary repository access permissions.
+----
+1. In the General > Clients secrets section, click Generate a new client secret.
+2. In the General > Private keys section, click Generate a private key.
+3. In the Install App tab, select an account to install your GitHub App on.
+4. Record the App ID, Client ID, Client Secret, and Private key values.
+2. Add secrets to RHDH by adding the following key/value pairs to your
+RHDH secrets. You can use these secrets in the RHDH configuration files by using the corresponding environment variable name for each secret.
+* GITHUB_INTEGRATION_APP_ID:: The saved App ID.
+* GITHUB_INTEGRATION_CLIENT_ID:: The saved Client ID.
+* GITHUB_INTEGRATION_CLIENT_SECRET:: The saved Client Secret.
+* GITHUB_INTEGRATION_HOST_DOMAIN:: The GitHub host domain: github.com.
+* GITHUB_INTEGRATION_ORGANIZATION:: Your GitHub organization name, such as <your_github_organization_name>.
+* GITHUB_INTEGRATION_PRIVATE_KEY_FILE:: The saved Private key content.
+3. Configure the GitHub integration in your RHDH app-config.yaml file by adding the authentication details to the integrations.github section:
+
+```yaml
+integrations:
+  github:
+    - host: ${GITHUB_INTEGRATION_HOST_DOMAIN}
+      apps:
+        - appId: ${GITHUB_INTEGRATION_APP_ID}
+          clientId: ${GITHUB_INTEGRATION_CLIENT_ID}
+          clientSecret: ${GITHUB_INTEGRATION_CLIENT_SECRET}
+          privateKey: |
+            ${GITHUB_INTEGRATION_PRIVATE_KEY_FILE}
+```
+
+* Configure by using a GitHub token.
+1. Create a GitHub token with the following permissions:
+* Classic Personal Access Token (PAT): Select the repo scope for read/write access to private repositories.
+* Fine-Grained Personal Access Token (PAT):
+* Choose the specific repositories that RHDH must access.
+* Grant the token a Read permission for Contents.
+2. Add the token to RHDH secrets by adding the following key/value pair to your RHDH secrets.
+
+where:
+GITHUB_TOKEN:: The generated GitHub token.
+3. Configure the GitHub integration in your RHDH app-config.yaml file by adding the authentication details to the integrations.github section:
+
+```yaml
+integrations:
+  github:
+    - host: github.com
+      token: ${GITHUB_TOKEN}
+```
+
+2. Enable the GitHub Scorecard plugin: Add the GitHub Scorecard module to your RHDH dynamic-plugins-config.yaml file:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-github:<tag>
+    disabled: false
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+3. Find your Backstage version in the RHDH release notes preface.
+4. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+5. Annotate catalog entities: Link a component to the GitHub data source by editing the catalog-info.yaml file for your RHDH entity and adding the required annotations as shown in the following code:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: my-service
+  annotations:
+    # Required: GitHub project slug in format "owner/repository"
+    github.com/project-slug: myorg/my-service
+    # Required: Entity source location
+    backstage.io/source-location: url:https://github.com/myorg/my-service
+spec:
+  type: service
+  lifecycle: production
+  owner: _<your_team_name>_
+```
+
+
+where:
+annotations:github.com/project-slug:: The GitHub repository format, for example, owner/repository.
+annotations:backstage.io/source-location:: The entity source location format, for example, url:https://github.com/owner/repository.
+spec:owner:: Your team name.
+
+[NOTE]
+----
+You must add the team entity to the Catalog to ensure the provided permissions are applicable.
+----
+6. Import the catalog entity: Add the location of your catalog-info.yaml to the catalog.locations section in your RHDH app-config.yaml file:
+
+```yaml
+catalog:
+  locations:
+    - type: url
+      target: https://github.com/<owner>/<repository>/catalog-info.yaml
+```
+
+7. Optional: Customize thresholds:  Define custom roles for the GitHub Open Pull Requests (github.openPRs) metric in your RHDH app-config.yaml file:
+
+```yaml
+scorecard:
+  metricProviders:
+    github:
+      openPRs:
+        thresholds:
+          rules:
+            - key: success
+              expression: '<10'
+            - key: warning
+              expression: '10-50'
+            - key: error
+              expression: '>50'
+```
+
+
+where:
+scorecard:metricProviders:github:openPRs:thresholds:: Lists the default threshold values for the GitHub open pull requests (PRs) metric.
+
+[NOTE]
+----
+GitHub metrics use the following default thresholds for the GitHub Open Pull Requests (github.openPRs) metric:
+* Error: More than 50 open pull requests.
+* Warning: Between 10 and 50 open pull requests.
+* Success: Fewer than 10 open pull requests.
+You can customize these thresholds in your RHDH app-config.yaml file. For more information, see Scorecard metric thresholds.
+----
+
+#### Integrate Jira health metrics
+
+You can configure the Jira Scorecard plugin to display project tracking and delivery velocity data in your RHDH instance. This integration centralizes development status and facilitates the evaluation of component readiness.
+
+The plugin supports Jira Cloud (API v3) and Jira Data Center (API v2).
+
+* You must have administrator privileges for Jira and RHDH.
+* You have installed your RHDH instance.
+* You have installed the Scorecard images.
+* You have added a custom Developer Hub application configuration.
+
+1. Generate a Jira configuration token by using one of the following methods, depending on your Jira product:
+* Jira Cloud: Create a personal token. You must create a Base64-encoded string by using the following plain text format: your-atlassian-email:your-jira-api-token.
+
+```bash
+$ echo -n 'your-atlassian-email:your-jira-api-token' | base64
+```
+
+* Jira data center: Create a Personal Access Token (PAT) in your Jira data center account.
+2. Add Jira secrets: Define the following key/value pairs in your RHDH secrets:
+JIRA_TOKEN:: Enter your generated Jira token.
+JIRA_BASE_URL:: Enter your Jira base URL.
+3. Configure the plugin: In your RHDH dynamic-plugins-config.yaml file, enable the plugin by using either a direct setup or a proxy setup.
+
+[NOTE]
+----
+You must use the proxy setup to ensure configuration compatibility if you also use the Roadie Jira Frontend Plugin.
+----
+* Use a direct setup:
+1. Add the following code to your RHDH dynamic-plugins-config.yaml file:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-jira:<tag>
+    disabled: false
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+4. Find your Backstage version in the RHDH release notes preface.
+5. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+1. In your RHDH app-config.yaml file, add the following direct setup settings:
+
+```yaml
+jira:
+  baseUrl: ${JIRA_BASE_URL}
+  token: ${JIRA_TOKEN}
+  product: _<jira_product>_
+```
+
+
+where:
+baseUrl:: The base URL of your Jira instance, configured under ${JIRA_BASE_URL} in your RHDH secrets.
+token:: The Jira token (Base64 string for Cloud, PAT for Data Center), configured under ${JIRA_TOKEN} in your RHDH secrets.
+product:: Enter the supported product: cloud or datacenter.
+* Use a proxy setup:
+2. In your RHDH dynamic-plugins-config.yaml file, add the following code:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-jira:<tag>
+    disabled: false
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+6. Find your Backstage version in the RHDH release notes preface.
+7. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+1. In your RHDH app-config.yaml file, add the following proxy settings:
+
+```yaml
+proxy:
+  endpoints:
+    '/jira/api':
+      target: ${JIRA_BASE_URL}
+      headers:
+        Accept: 'application/json'
+        Content-Type: 'application/json'
+        X-Atlassian-Token: 'no-check'
+        Authorization: ${JIRA_TOKEN} # Must be configured in your environment
+jira:
+  proxyPath: /jira/api
+  product: cloud # Change to 'datacenter' if using Jira Datacenter
+```
+
+
+where:
+target:: The base URL of your Jira instance, configured under ${JIRA_BASE_URL} in your RHDH secrets.
+Authorization:: The Jira token, configured under ${JIRA_TOKEN} in your RHDH secrets. Set the token value as one of the following values:
+* For Cloud: Basic YourCreatedCloudToken
+* For Data Center: Bearer YourJiraToken
+8. Annotate catalog entities: Add the Jira project key to the metadata.annotations section of the catalog-info.yaml file for your component:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: my-service
+  annotations:
+    jira/project-key: PROJECT
+    jira/component: Component
+    jira/label: UI
+    jira/team: 9d3ea319-fb5b-4621-9dab-05fe502283e
+    jira/custom-filter: 'reporter = "user@example.com" AND resolution is not EMPTY'
+spec:
+  type: website
+  lifecycle: experimental
+  owner: guests
+  system: examples
+  providesApis: [example-grpc-api]
+```
+
+
+where:
+jira/project-key:: Required: Enter the Jira project key.
+jira/component:: Optional: Enter the Jira component name.
+jira/label:: Optional: Enter the Jira label.
+jira/team:: Optional: Enter the Jira team ID (not the team title).
+jira/custom-filter:: Optional: Enter a custom Jira Query Language (JQL) filter.
+9. Import the catalog entity: Add the location of your catalog-info.yaml to the catalog.locations section in the RHDH app-config.yaml file:
+
+```yaml
+catalog:
+  locations:
+    - type: url
+      target: https://github.com/<owner>/<repository>/catalog-info.yaml
+```
+
+10. Optional: Define metric thresholds and filters: To customize health criteria or filter issues, add the Jira Open Issues metric thresholds to your RHDH app-config.yaml file:
+
+```yaml
+scorecard:
+  metricProviders:
+    jira:
+      openIssues:
+        thresholds:
+          rules:
+            - key: success
+              expression: '<=50'
+            - key: warning
+              expression: '>50'
+            - key: error
+              expression: '>100'
+```
+
+
+where:
+scorecard:metricProviders:jira:openIssues:thresholds:: Lists the default threshold values for the Jira Open Issues metric.
+11. Optional: Define global or custom mandatory filters that entities can override by adding the following code to your RHDH app-config.yaml file:
+
+```yaml
+scorecard:
+  metricProviders:
+    jira:
+      openIssues:
+        options:
+          mandatoryFilter: Type = Task AND Resolution = Unresolved
+          customFilter: priority in ("Critical", "Blocker")
+```
+
+
+where:
+mandatoryFilter:: Optional: Replaces the default filter (type = Bug and resolution = Unresolved).
+customFilter:: Optional: Specifies a global custom filter. The entity annotation jira/custom-filter overrides this value.
+
+[NOTE]
+----
+Jira metrics use the following default thresholds for the Jira Open Issues (jira.openIssues) metric:
+* Error: More than 100 open issues.
+* Warning: More than 50 open issues.
+* Success: 50 or fewer open issues.
+You can customize these thresholds in your RHDH app-config.yaml file. For more information, see Scorecard metric thresholds.
+----
+
+#### Integrate SonarQube health metrics
+
+You can configure the SonarQube Scorecard plugin to display code quality and security metrics from SonarQube or SonarCloud in your RHDH catalog. With this integration, you can monitor code coverage, security hotspots, and maintainability ratings directly from Red Hat Developer Hub.
+
+* You have installed your RHDH instance.
+* You have installed the Scorecard images.
+* You have added a custom Developer Hub application configuration.
+* You have access to a SonarQube or SonarCloud instance.
+
+1. Optional: If your SonarQube or SonarCloud project is private, generate an API key or token for your instance.
+2. Add the SonarQube API key to your RHDH secrets:
+SONARQUBE_API_KEY:: Your SonarQube or SonarCloud API key. Optional for public SonarCloud projects.
+3. Configure the SonarQube instance in your RHDH app-config.yaml file:
+
+```yaml
+sonarqube:
+  baseUrl: https://sonarcloud.io # optional, defaults to https://sonarcloud.io
+  apiKey: ${SONARQUBE_API_KEY} # optional for public projects
+```
+
+
+where:
+baseUrl:: Optional: The base URL of your SonarQube installation. Defaults to https://sonarcloud.io.
+apiKey:: Optional for public projects: The API key to access the SonarQube instance under baseUrl, configured under ${SONARQUBE_API_KEY} in your RHDH secrets.
+4. Optional: Configure multiple SonarQube instances. If you connect to more than one SonarQube or SonarCloud instance, add each instance under sonarqube.instances in your RHDH app-config.yaml file:
+
+```yaml
+sonarqube:
+  baseUrl: https://sonarcloud.io
+  apiKey: ${SONARQUBE_DEFAULT_KEY}
+  instances:
+    - name: internal
+      baseUrl: https://sonar.internal.com
+      apiKey: ${SONARQUBE_INTERNAL_KEY}
+      authType: Bearer # optional, defaults to Basic
+    - name: cloud
+      baseUrl: https://sonarcloud.io
+      # apiKey optional for public SonarCloud projects (omit if not needed)
+```
+
+
+where:
+instances:name:: A unique name for the SonarQube instance. Entities reference this name to select which instance to query.
+instances:baseUrl:: The base URL of the SonarQube instance.
+instances:apiKey:: Optional for public projects: The API key to access this instance.
+instances:authType:: Optional: The authentication type for this instance. Valid values are Basic and Bearer. Defaults to Basic.
+5. Enable the SonarQube Scorecard plugin: Add the SonarQube Scorecard module to your RHDH dynamic-plugins-config.yaml file:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-sonarqube:<tag>
+    disabled: false
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+6. Find your Backstage version in the RHDH release notes preface.
+7. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+8. Annotate catalog entities: Link a component to its SonarQube project by editing the catalog-info.yaml file for your RHDH entity and adding the required annotation:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: _<my_service>_
+  annotations:
+    sonarqube.org/project-key: _<my_project_key>_
+spec:
+  type: service
+  lifecycle: production
+  owner: _<your_team_name>_
+```
+
+
+where:
+annotations:sonarqube.org/project-key:: The SonarQube or SonarCloud project key for this entity.
+
+[NOTE]
+----
+If you configured multiple SonarQube instances, prefix the project key with the instance name, for example my-instance/my-project-key. When you do not provide an instance prefix, RHDH uses the default instance configuration.
+----
+9. Import the catalog entity: Add the location of your catalog-info.yaml to the catalog.locations section in your RHDH app-config.yaml file:
+
+```yaml
+catalog:
+  locations:
+    - type: url
+      target: https://github.com/<owner>/<repository>/catalog-info.yaml
+```
+
+10. Optional: Customize thresholds. Define custom threshold rules for a SonarQube metric in your RHDH app-config.yaml file. The following example customizes the SonarQube Quality Gate (sonarqube.qualityGate) metric:
+
+```yaml
+scorecard:
+  metricProviders:
+    sonarqube:
+      qualityGate:
+        thresholds:
+          rules:
+            - key: success
+              expression: '==true'
+            - key: error
+              expression: '==false'
+```
+
+
+where:
+scorecard:metricProviders:sonarqube:qualityGate:thresholds:: Lists the threshold values for the SonarQube Quality Gate metric.
+
+[NOTE]
+----
+Each SonarQube metric provider supports its own default thresholds. For example, count metrics such as SonarQube Open Issues (sonarqube.openIssues) use success, warning, and error ranges, and rating metrics such as SonarQube Security Rating (sonarqube.securityRating) use custom A-E keys with a color and icon for each key. For the full list of supported SonarQube metrics and their default thresholds, see Available scorecard metric providers and metric IDs. For more information about customizing thresholds, see Scorecard metric thresholds.
+----
+
+* Available scorecard metric providers and metric IDs
+
+#### Integrate OpenSSF security metrics by using Scorecards
+
+
+[IMPORTANT]
+----
+This section describes Developer Preview features in the Scorecard plugin. Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+You can configure the OpenSSF Scorecard module to display security and compliance metrics from the OpenSSF Scorecard project in your RHDH catalog.
+
+By default, the module fetches data from the public OpenSSF Scorecard API, which requires no authentication and supports public GitHub repositories. Alternatively, the annotation can point to any HTTPS endpoint that serves OpenSSF Scorecard JSON data, such as a self-hosted instance or a static file.
+
+* You have installed your RHDH instance.
+* You have set up the Scorecard plugin.
+* You have added a custom Developer Hub application configuration.
+* The target repositories are publicly accessible on GitHub, or you have an alternative HTTPS endpoint that serves OpenSSF Scorecard JSON data.
+
+1. Enable the OpenSSF Scorecard module: Add the following configuration to your RHDH dynamic-plugins-config.yaml file:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-openssf:<tag>
+    disabled: false
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+2. Find your Backstage version in the RHDH release notes preface.
+3. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+4. Annotate catalog entities: Link a component to the OpenSSF Scorecard data source by editing the catalog-info.yaml file for your RHDH entity and adding the required annotation as shown in the following code:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: my-service
+  annotations:
+    openssf/scorecard-location: https://api.securityscorecards.dev/projects/github.com/_<owner>_/_<repository>_
+spec:
+  type: service
+  lifecycle: production
+  owner: _<your_team_name>_
+```
+
+
+where:
+annotations:openssf/scorecard-location:: Specifies the full URL to the OpenSSF Scorecard API endpoint for the repository. The URL must start with https://.
+spec:owner:: Specifies your team name.
+
+[NOTE]
+----
+For organizations running a self-hosted OpenSSF Scorecard instance, replace api.securityscorecards.dev with the URL of your instance.
+----
+5. Ingest the catalog entity: Add the location of your catalog-info.yaml to the catalog.locations section in your RHDH app-config.yaml file:
+
+```yaml
+catalog:
+  locations:
+    - type: url
+      target: https://github.com/<owner>/<repository>/catalog-info.yaml
+```
+
+
+[NOTE]
+----
+OpenSSF metrics use the following default thresholds:
+* Error: Score below 2.
+* Warning: Score between 2 and 7.
+* Success: Score above 7.
+You can customize these thresholds in your RHDH app-config.yaml file. For more information, see Scorecard metric thresholds.
+----
+
+#### Configure file-level checks to verify repositories contain required compliance documentation
+
+
+[IMPORTANT]
+----
+This section describes Developer Preview features in the Scorecard plugin. Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+You can configure the Scorecard filecheck module to verify that repositories contain required files such as LICENSE, CODEOWNERS, CONTRIBUTING.md, or any file that you have configured.
+Each configured file generates a boolean metric that reports whether the file is present or missing.
+
+* You have installed your RHDH instance.
+* You have set up the Scorecard plugin.
+* You have added a custom Developer Hub application configuration.
+* Your catalog entities have the backstage.io/source-location annotation set. This annotation is usually added automatically during catalog ingestion.
+
+1. Enable the filecheck module: Add the following configuration to your RHDH dynamic-plugins-config.yaml file:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-filecheck:<tag>
+    disabled: false
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+2. Find your Backstage version in the RHDH release notes preface.
+3. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+4. Configure the files to check: Define which files to verify in your RHDH app-config.yaml file:
+
+```yaml
+scorecard:
+  metricProviders:
+    filecheck:
+      fileExistence:
+        options:
+          files:
+            license: LICENSE
+            codeowners: CODEOWNERS
+            contributing: CONTRIBUTING.md
+            readme: README.md
+```
+
+
+where:
+scorecard:metricProviders:filecheck:fileExistence:options:files:: A map of file checks. Each key becomes a metric ID suffix (for example, license produces the filecheck.license metric) and each value is the relative file path to check within the repository.
+
+[IMPORTANT]
+----
+File paths must be relative. Do not use a leading /, ./, or ../ prefix in the path. When no files are configured, no metrics are registered and the module is inactive.
+----
+5. Optional: Customize the collection schedule: By default, the filecheck module collects metrics every hour. To override the schedule, add the following configuration to your RHDH app-config.yaml file:
+
+```yaml
+scorecard:
+  metricProviders:
+    filecheck:
+      fileExistence:
+        schedule:
+          frequency:
+            cron: '0 6 * * *'
+          timeout:
+            minutes: 5
+          initialDelay:
+            seconds: 5
+```
+
+
+[NOTE]
+----
+All configured file checks share one schedule. The module fetches each entity's repository tree once per run and checks all configured paths in that single request.
+----
+6. Verify the entity annotation: Confirm that your catalog entities have the backstage.io/source-location annotation set:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: my-service
+  annotations:
+    backstage.io/source-location: url:https://github.com/myorg/my-service
+spec:
+  type: service
+  lifecycle: production
+  owner: _<your_team_name>_
+```
+
+
+where:
+annotations:backstage.io/source-location:: The entity source location. The filecheck module uses this annotation to resolve the source repository and read its file tree.
+spec:owner:: Your team name.
+
+[NOTE]
+----
+This annotation is usually added automatically during catalog ingestion. If your entities are already registered in the catalog, this annotation is likely already present.
+----
+
+[NOTE]
+----
+Filecheck metrics use the following default thresholds:
+* exist: File is present (success).
+* missing: File is absent (error).
+You can customize these thresholds in your RHDH app-config.yaml file. For more information, see Scorecard metric thresholds.
+----
+
+#### Disable specific scorecard metrics per entity
+
+You can disable specific scorecard metrics for an individual catalog entity by adding an annotation to its catalog-info.yaml file. This applies to metrics from any provider, including GitHub, Jira, and OpenSSF. Disabled metrics are not calculated.
+
+* You have installed your RHDH instance.
+* You have set up the Scorecard plugin.
+
+* Add the scorecard.io/disabled-metrics annotation to the catalog-info.yaml file for your RHDH entity:
+
+```yaml
+metadata:
+  annotations:
+    scorecard.io/disabled-metrics: openssf.maintained,filecheck.readme,filecheck.license
+```
+
+
+where:
+scorecard.io/disabled-metrics:: Enter a comma-separated list of metric IDs to disable for this entity. You can use IDs from any provider. For available values, see Available scorecard metric providers and metric IDs.
+
+* Available scorecard metric providers and metric IDs
+
+#### Disable scorecard metrics globally
+
+You can disable specific scorecard metrics globally across all catalog entities, and control whether entity owners can disable additional metrics by using annotations.
+
+* You have installed your RHDH instance.
+* You have set up the Scorecard plugin.
+* You have added a custom Developer Hub application configuration.
+
+* Add the following configuration to your RHDH app-config.yaml file:
+
+```yaml
+scorecard:
+  disabledMetrics:
+    - openssf.packaging
+  entityAnnotations:
+    disabledMetrics:
+      enabled: true
+      except:
+        - openssf.maintained
+```
+
+
+where:
+disabledMetrics:: Enter a list of metric IDs to disable globally. Metrics in this list are always skipped and cannot be overridden by entity annotations. For available values, see Available scorecard metric providers and metric IDs.
+entityAnnotations.disabledMetrics.enabled:: Enter true to allow entity owners to disable metrics by using the scorecard.io/disabled-metrics annotation. Enter false to prevent entity owners from disabling metrics. Defaults to true.
+entityAnnotations.disabledMetrics.except:: Enter a list of metric IDs that entity owners cannot disable, even when enabled is true. Use this to ensure critical metrics always run.
+
+* Disable specific scorecard metrics per entity
+* Available scorecard metric providers and metric IDs
+
+### Manage metric thresholds
+
+#### Manage metric thresholds
+
+Define threshold rules that categorize metric values into pass, warning, and fail states. Threshold management controls how Scorecards evaluate component health and flag noncompliant services.
+
+#### Metric categorization criteria
+
+A threshold defines conditions or expressions to assign metric values to specific visual categories.
+
+To categorize metric values accurately, you must follow the following evaluation rules:
+
+* Sequential evaluation: The system processes threshold rules in the order you define them and applies only the first matching rule.
+* Restrictive ordering: You must sequence rules from the most restrictive range to the least restrictive range to verify that the system assigns categories correctly.
+* Supported categories: Use only the success, warning, and error keys to define thresholds.
+
+#### Threshold expression syntax
+
+Metric threshold expressions use mathematical and logical operators to evaluate data. Use the following operators to define health criteria based on the metric data type.
+
+
+
+#### Resolve configuration conflicts using threshold precedence
+
+Threshold rules follow a specific order of precedence. Higher-priority configurations override lower-priority settings, allowing you to define global defaults with entity-specific exceptions.
+
+
+
+Administrators can disallow priority 1 (entity annotation) overrides for specific metric IDs, making those threshold rules enforced instead of customizable. When you enforce a metric ID, the Scorecard plugin ignores any entity annotation for that metric and falls back to priority 2 or priority 3. For more information, see .
+
+#### Standardize metric thresholds across components
+
+You can define global thresholds in your RHDH app-config.yaml file to standardize health indicators across all components. Global configurations replace the default thresholds provided by a metric source.
+
+If you omit a threshold category, such as success, the Scorecard plugin does not assign that category to the metric.
+
+The following example defines thresholds for the jira.openIssues metric. These settings apply to all components that use this metric unless an entity annotation overrides them.
+
+
+```yaml
+scorecard:
+  metricProviders:
+    jira:
+      openIssues:
+        thresholds:
+          rules:
+            - key: success
+              expression: '<10'    # fewer than 10 open issues
+            - key: warning
+              expression: '10-50'    # Between 10 and 50 open issues
+            - key: error
+              expression: '>50'      # More than 50 open issues
+```
+
+
+#### Component-specific threshold rules
+
+Use annotations in the catalog-info.yaml file of a component to override global threshold rules. These annotations merge with and take precedence over the global rules defined in your RHDH app-config.yaml file.
+
+##### Annotation structure
+
+The annotation key must use the following format:
+scorecard.io/{providerId}.thresholds.rules.{thresholdKey}: '{expression}'
+
+
+
+##### Example: Override global Jira thresholds
+
+In the following example, the component overrides the warning and error rules for the jira.openIssues metric. The success rule remains unchanged from the global configuration.
+
+
+```yaml
+# catalog-info.yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: critical-production-service
+  annotations:
+    # Changes global 'warning' from '>50' to '10-15'
+    scorecard.io/jira.openIssues.thresholds.rules.warning: '10-15'
+    # Changes global 'error' from '>100' to '>15'
+    scorecard.io/jira.openIssues.thresholds.rules.error: '>15'
+spec:
+  type: service
+```
+
+
+##### Enforced threshold rules
+
+Administrators can mark specific metric IDs as enforced in the RHDH app-config.yaml file so that entity annotation overrides never apply to them, regardless of the annotations in a component&#8217;s catalog-info.yaml file. For more information, see .
+
+#### Prevent entity overrides of Scorecard thresholds
+
+You can mark specific Scorecard threshold rules as enforced so that entity owners cannot override them by using annotations, while leaving other metrics customizable.
+
+
+[NOTE]
+----
+Setting scorecard.entityAnnotations.enabled to false disables all Scorecard entity annotations, including the scorecard.io/disabled-metrics annotation. To disallow only threshold overrides, use entityAnnotations.thresholds.enabled and entityAnnotations.thresholds.except instead. For more information, see Disable scorecard metrics globally.
+----
+
+* You have installed your RHDH instance.
+* You have set up the Scorecard plugin.
+* You have added a custom Developer Hub application configuration.
+
+* Add the following configuration to your RHDH app-config.yaml file:
+
+```yaml
+scorecard:
+  entityAnnotations:
+    thresholds:
+      enabled: true
+      except:
+        - github.openPRs
+```
+
+
+where:
+entityAnnotations.thresholds.enabled:: Enter true to allow entity owners to override threshold rules by using scorecard.io/<metricId>.thresholds.rules.<key> annotations in catalog-info.yaml, for metrics not listed in except. Enter false to prevent entity owners from overriding thresholds for any metric. Defaults to true.
+entityAnnotations.thresholds.except:: Enter a list of metric IDs to enforce. Entity owners cannot customize these metrics by using annotations, even when enabled is true. Use this list to mark specific rules as mandatory while keeping other metrics customizable. For available values, see Available Scorecard metric providers and metric IDs.
+
+* Add a scorecard.io/<metricId>.thresholds.rules.<key> annotation for an enforced metric ID to a component's catalog-info.yaml file, and confirm that the Scorecard plugin continues to use the global or provider default threshold instead of the annotation value.
+
+* Component-specific threshold rules
+* Resolve configuration conflicts by using threshold precedence
+* Disable scorecard metrics globally
+
+#### Logical flow verification
+
+To ensure Scorecard assigns the correct health status, order rules carefully, because the evaluation stops at the first matching rule.
+
+Evaluation order for rules:: To ensure the system evaluates all values correctly, sequence rules from the most strict (smallest range) value to the least strict (largest range). If rules are ordered incorrectly, a broad rule can prevent the system from reaching stricter rules.
+Problematic rule order example:: If rules are ordered incorrectly, a less restrictive rule can prevent stricter rules from being evaluated:
+1. warning: <50: Any value less than 50 triggers the warning rule and stops evaluation.
+2. success: <10: This rule is not evaluated because all values less than 10 have already matched the preceding warning rule.
+Correct ordering example:: The following example demonstrates the correct sequence for successes, warnings, and errors:
+
+
+```yaml
+rules:
+  - key: success
+    expression: '<10'     # Most restrictive: Only values below 10
+  - key: warning
+    expression: '10-50'   # Values between 10 and 50
+  - key: error
+    expression: '>50'     # Least restrictive: All values above 50
+```
+
+
+#### Configure custom severity levels and colors for Scorecard
+
+You can customize severity thresholds and color mappings in your Scorecard configuration to visualize platform metrics by using your organization&#8217;s custom operational terminology.
+
+
+[NOTE]
+----
+Each custom severity threshold key requires both a corresponding icon configuration value and a color parameter configuration value. The scorecard plugin validates the YAML configuration files during application startup. Omitting either property or providing an invalid value causes an initialization failure, and the Scorecard plugin fails to function.
+----
+
+* You have administrative access to the Red Hat Developer Hub configuration files.
+* You have added a custom application configuration file to your Red Hat Developer Hub deployment workspace.
+* You have installed Scorecard back-end and front-end plugins, and at least one Scorecard plugin module.
+
+1. Open the RHDH app-config.yaml file.
+2. Go to the scorecard.metricProviders back-end threshold definition block.
+3. Define your custom severity threshold keys by adding a structured rule entry containing your custom key string, your boundary expression, your preferred color parameter format, and a supported icon string variable.
+
+```yaml
+scorecard:
+  metricProviders:
+    myDatasource:
+      myMetric:
+        thresholds:
+          rules:
+            - key: ideal
+              expression: '<10'
+              color: '#5CE65C'
+              icon: star
+            - key: warning
+              expression: '10-50'
+              color: 'rgb(233, 213, 2)'
+              icon: monitor
+            - key: critical
+              expression: '>50'
+              color: error.main
+              icon: scorecardErrorStatusIcon
+```
+
+
+where:
+myDatasource:: represents your specific scorecard data source, such as jira
+myMetric:: represents the metric identifier, such as openIssues
+4. Save the changes to the configuration file.
+5. Restart your Red Hat Developer Hub instance to apply the new threshold rules.
+
+* Open the Red Hat Developer Hub UI, go to the Scorecard component, and verify that the custom severity levels display with the colors and icons you specified.
+
+* Adding a custom application configuration file to Red Hat OpenShift Container Platform
+* Enabling Scorecards
+* Installing and configuring Scorecards to view metrics
+
+#### Scorecard color and icon configuration formats
+
+Learn the supported color string formats and syntax rules required to map custom severity threshold keys in the configuration parser.
+
+##### Threshold color mapping values
+
+
+
+
+[NOTE]
+----
+The default threshold rules use the built-in theme palette references: success.main for success states, warning.main for warning states, and error.main for error states. You can use these standard theme indicators for custom severity levels if desired.
+----
+
+##### Supported threshold icon configuration formats
+
+To determine what graphic displays in the metrics matrix block, the Scorecard plugin uses standard frontend mapping components, allowing you to specify icons using any of the following parameters.
+
+
+[NOTE]
+----
+When using Material Design strings, use only icons from the internal icon catalog, such as star or monitor. Standard upstream values that are not added, such as check, will not appear in the user interface. You can use default icons or extend the icon set with dynamic plugins.
+----
+
+##### Threshold icon component options
+
+
+
+
+[NOTE]
+----
+The default threshold rules use pre-configured icons:
+ scorecardSuccessStatusIcon for success rule matches,
+ scorecardWarningStatusIcon for warning rule matches, and
+ scorecardErrorStatusIcon for error rule matches. You can use these pre-configured icons for custom severity levels if desired.
+----
+
+### Monitor component health
+
+You can view metrics to evaluate the health and security of your software components directly in the RHDH catalog.
+
+* You have installed your RHDH instance.
+* You have configured the GitHub or Jira Scorecard (or both) plugin.
+* If RBAC is enabled, you have a role with the following permission: scorecard.metric.read.
+
+1. In your RHDH navigation menu, go to Catalog.
+2. Select the software component (catalog entity) that has Scorecard metrics configured.
+3. On the component Service page, click the Scorecard tab.
+4. Select a metric tile to view detailed data.
+
+### Scorecard metric grouping
+
+
+[IMPORTANT]
+----
+These features are for Technology Preview only. Technology Preview features are not supported with Red Hat production service level agreements (SLAs), might not be functionally complete, and Red Hat does not recommend using them for production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.
+For more information on Red Hat Technology Preview features, see Technology Preview Features Scope.
+----
+
+Group related Scorecard metrics into categories so you can scan a component&#8217;s health by topic instead of reviewing one card per metric.
+
+By default, the Scorecard plugin renders one card per metric on a component&#8217;s Scorecard tab. On components with 10 or more metrics configured, this flat layout becomes cluttered and hard to scan. Metric grouping lets you combine related metrics, such as all the security checks for a component, into a single grid card.
+
+A grouped card displays a tile for each threshold status (for example, Critical, Warning, or Passed) with a count of the metrics in that status. You can view the underlying data sources for a group in two ways: selecting a status tile opens a dialog already filtered to that status, while selecting View data sources from the card&#8217;s More options menu opens the same dialog listing every metric in the group. Either way, the dialog shows the plugin, check, value, status, and last synced time for each metric.
+
+A metric that you assign to a group no longer also renders as an individual card. Metrics that you do not assign to any group continue to render as individual cards alongside your grouped cards. A group is hidden entirely if none of its metrics are available for a given component.
+
+This grouped grid layout is available only on the New Frontend System (NFS). On the Old Frontend System (OFS), group cards are not rendered.
+
+### Configure scorecard metric groups
+
+
+[IMPORTANT]
+----
+These features are for Technology Preview only. Technology Preview features are not supported with Red Hat production service level agreements (SLAs), might not be functionally complete, and Red Hat does not recommend using them for production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.
+For more information on Red Hat Technology Preview features, see Technology Preview Features Scope.
+----
+
+You can group related Scorecard metrics into a single grid card by configuring the grouped grid layout extension in your RHDH app-config.yaml file.
+
+* You have installed and enabled the Scorecard plugin.
+* You have configured at least one metric provider, such as GitHub, Jira, or OpenSSF, so that metrics are available to group.
+* You have access to the RHDH app-config.yaml file.
+* If RBAC is enabled, you have a role with the following permission: scorecard.metric.read.
+* Your RHDH instance uses the New Frontend System (NFS). Grouped cards are not rendered on the Old Frontend System (OFS).
+
+1. Open your RHDH app-config.yaml file.
+2. Under app.extensions, add an entry for the scorecard-layout:scorecard/scorecard-entity-layout-grid extension.
+3. Under config.groups, define one or more groups. Each group requires a unique key, a title, and a metrics array listing the metric IDs to include. You can also add an optional description.
+
+```yaml
+app:
+  extensions:
+    - scorecard-layout:scorecard/scorecard-entity-layout-grid:
+        disabled: false
+        config:
+          groups:
+            security-compliance:
+              title: Security compliance    # Card header text
+              description: Security posture metrics from OpenSSF Scorecard checks
+              metrics:
+                - openssf.vulnerabilities
+                - openssf.securityPolicy
+                - openssf.signedReleases
+                - openssf.branchProtection
+```
+
+4. Save the app-config.yaml file.
+5. Restart your RHDH instance to apply the changes.
+
+1. In your RHDH navigation menu, go to Catalog.
+2. Select a software component that has metrics matching your group configuration.
+3. On the component Service page, click the Scorecard tab.
+4. Confirm that the metrics you grouped render as a single card labeled with your group title, showing a tile for each threshold status.
+5. Click a status tile to open a dialog listing the data sources for that status, or click More options (vertical ellipsis) on the card header and select View data sources to list every metric in the group.
+
+
+[NOTE]
+----
+To turn off the grouped grid layout and revert to one card per metric, set disabled: true on the scorecard-layout:scorecard/scorecard-entity-layout-grid extension.
+----
+
+### Scorecard metric group configuration parameters
+
+
+[IMPORTANT]
+----
+These features are for Technology Preview only. Technology Preview features are not supported with Red Hat production service level agreements (SLAs), might not be functionally complete, and Red Hat does not recommend using them for production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.
+For more information on Red Hat Technology Preview features, see Technology Preview Features Scope.
+----
+
+Parameters for the scorecard-layout:scorecard/scorecard-entity-layout-grid extension, used to group Scorecard metrics into grid cards.
+
+#### Extension configuration properties
+
+
+
+#### Group configuration properties (config.groups.<group-id>)
+
+
+

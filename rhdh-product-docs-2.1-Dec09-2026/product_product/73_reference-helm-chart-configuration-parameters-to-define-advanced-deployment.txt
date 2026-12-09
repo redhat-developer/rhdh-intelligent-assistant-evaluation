@@ -1,0 +1,220 @@
+# Reference
+
+## Helm chart configuration parameters to define advanced deployment
+
+### Helm chart configuration parameters to define advanced deployment
+
+Reference information about Helm chart configuration parameters for defining advanced Developer Hub deployments on Kubernetes and OpenShift clusters.
+
+Use this reference to look up supported Helm keys, default values, and parameter override schemas when deploying or upgrading Red Hat Developer Hub.
+You can customize resource boundaries, networking parameters, and runtime configurations to establish a production-ready environment.
+
+### Helm chart configuration parameters
+
+#### Helm chart configuration parameters
+
+Use the overview of default Helm chart values to configure and customize your RHDH deployment.
+
+The values are organized into five main categories, which cover the key namespaces that organize the chart&#8217;s hierarchical configuration structure:
+
+* Global
+* Orchestrator
+* Route
+* Test
+* Upstream
+
+#### Display a complete list of Helm chart values with Helm CLI
+
+Use the available options to configure Red Hat Developer Hub with Helm charts: the Helm deployment method specific configuration files.
+
+1. Pull the released RHDH Helm chart, including all its dependencies:
+
+```console
+$ helm pull redhat-developer-hub \
+  --repo https://charts.openshift.io \
+  --version 2.1.0 \
+  --untar
+```
+
+2. View default values of the RHDH chart:
+
+```console
+$ helm show values redhat-developer-hub
+```
+
+3. Optional: View default values of the built-in PostgreSQL chart, which is a dependency of the RHDH chart:
+
+[IMPORTANT]
+----
+Using the local PostgreSQL database is not recommended for production, as you should be using your own external database. However, it allows for visibility into the local database. For more information, see Configuring an external PostgreSQL instance using the Helm chart.
+----
+
+The fields can be set under the postgresql scope when deploying the RHDH chart.
+
+```console
+$ helm show values redhat-developer-hub/charts/postgresql
+```
+
+
+#### Global and chart configuration values
+
+You can customize settings that affect all chart resources, including image registries, storage classes, and resource naming.
+
+Not all of these values are under the global key. The global.* values apply across every chart dependency, such as the built-in PostgreSQL chart dependency. The remaining values also apply chart-wide, but you set them at the top level of the chart&#8217;s values file.
+
+
+
+#### Container image values
+
+You can configure the container image used for the main RHDH deployment, including the registry, repository, tag, and pull policy.
+
+
+
+#### Application configuration values
+
+You can configure the Backstage application settings and backend service-to-service authentication for your RHDH instance.
+
+
+
+#### Environment and command override values
+
+You can override the default container command, arguments, and environment variables for the main RHDH container. The chart provides both override keys that fully replace system defaults and extra keys that append to them.
+
+
+[IMPORTANT]
+----
+The override keys (for example, commandOverride and envOverride) replace system defaults entirely. When you use an override key, system-injected environment variables such as BACKEND_SECRET and database credentials are not added automatically. Use the extra keys (for example, extraEnv and extraArgs) to add values without replacing the defaults.
+If you use an override key, you are responsible for keeping its contents in sync with any future changes to the system defaults. A later RHDH upgrade can change the default command, arguments, or environment variables, and those changes are not reflected automatically in your override. Review your override values after each upgrade.
+----
+
+
+
+The extraArgs, extraEnv, and extraEnvFrom keys append to the system defaults instead of overriding them, so they are not listed in this table.
+
+#### Dynamic plugins values
+
+You can configure the dynamic plugins system, including plugin includes, the plugin list, volume settings for the plugins root directory, and the init container that installs plugins at startup. You can also configure the catalog index for plugin discovery in the Extensions UI.
+
+
+
+#### Deployment and pod values
+
+You can configure deployment settings, pod scheduling, security contexts, resource limits, health probes, extra volumes, and autoscaling for your RHDH instance.
+
+
+
+#### Networking values
+
+You can configure the Kubernetes Service, Ingress, and Gateway API HTTPRoute for your RHDH instance.
+
+
+
+#### OpenShift values
+
+You can configure OpenShift Container Platform-specific settings, including the cluster router base URL and the Route resource for your RHDH instance.
+
+
+
+#### Database values
+
+You can configure the built-in PostgreSQL database or connect to an external PostgreSQL instance for your RHDH deployment.
+
+
+[NOTE]
+----
+To use an external PostgreSQL database, set postgresql.enabled to false and configure the externalDatabase values.
+----
+
+
+
+#### Metrics values
+
+You can configure Prometheus metrics collection and the ServiceMonitor resource for your RHDH instance.
+
+
+
+#### Developer Hub Intelligent Assistant values
+
+You can configure the Red Hat Developer Hub Intelligent Assistant, the AI assistant, as a first-class feature of your RHDH instance, including the dynamic plugins, configuration files, Offline Knowledge Portal (OKP), and core sidecar.
+
+
+
+#### Orchestrator values
+
+You can configure the Orchestrator serverless workflow feature, including the SonataFlow platform, eventing, external database connections, and dynamic plugins for your RHDH instance.
+
+
+
+#### Test values
+
+You can configure the Helm test pod used to verify that your RHDH instance is running correctly.
+
+
+
+#### Resource limits for installing Red Hat Developer Hub with the Orchestrator plugin when using Helm
+
+When installing Red Hat Developer Hub (RHDH) with the Orchestrator plugin using Helm, the chart defines default CPU and memory limits for the SonataFlowPlatform component.
+
+These limits are enforced by the cluster so that pods do not exceed their allocated resources.
+
+1. Default resource limits
+
+
+
+1. You can override these values in any of the following ways:
+* With values.yaml
+* With --set flags
+2. Override defaults with values.yaml as shown in the following example:
+
+```yaml
+orchestrator:
+  enabled: true
+  sonataflowPlatform:
+  resources:
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+```
+
+3. Override with --set as shown in the following example:
+
+```terminal
+$ helm upgrade --install <release_name>  openshift-helm-charts/redhat-developer-hub \
+  --set orchestrator.enabled=true \
+  --set orchestrator.sonataflowPlatform.resources.requests.cpu=500m \
+  --set orchestrator.sonataflowPlatform.resources.requests.memory=128Mi \
+  --set orchestrator.sonataflowPlatform.resources.limits.cpu=1 \
+  --set orchestrator.sonataflowPlatform.resources.limits.memory=2Gi
+```
+
+
+[NOTE]
+----
+The --set setting is applicable only when orchestrator.enabled is true. By default, it is set to false.
+----
+
+### Display a complete list of Orchestrator infrastructure values with Helm CLI
+
+Use the available options to configure Orchestrator infrastructure with Helm chart: the Helm deployment method specific configuration files.
+
+1. Pull the released RHDH Orchestrator infrastructure Helm chart, including all its dependencies:
+
+```console
+helm pull redhat-developer-hub-orchestrator-infra
+  --repo https://charts.openshift.io
+  --version 2.1.0
+```
+
+2. Display the configurable infrastructure values from the chart:
+
+```console
+helm show values redhat-developer-hub-orchestrator-infra \
+  --repo https://charts.openshift.io \
+  --version 2.1.0
+```
+
+
+### Orchestrator infrastructure Helm chart values
+
+Use these Helm chart values to deploy the Orchestrator infrastructure on OpenShift Container Platform.
+

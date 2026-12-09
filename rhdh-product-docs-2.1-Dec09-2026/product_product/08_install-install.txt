@@ -1,0 +1,6 @@
+# Install
+
+## Install
+
+Deploy Red Hat Developer Hub on OpenShift Container Platform, managed hyperscaler environments, or air-gapped infrastructure to establish your developer portal.
+

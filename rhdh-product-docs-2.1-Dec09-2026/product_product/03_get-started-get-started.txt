@@ -1,0 +1,6 @@
+# Get started
+
+## Get Started
+
+Set up your first Red Hat Developer Hub instance, configure authentication, and navigate the platform interface to start using developer portal capabilities.
+

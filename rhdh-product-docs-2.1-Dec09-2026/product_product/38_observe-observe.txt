@@ -1,0 +1,6 @@
+# Observe
+
+## Observe
+
+Monitor, troubleshoot, and maintain your Developer Hub deployment by configuring system logs and application metrics, managing telemetry collection, reviewing audit logs, centralizing workflow observability, and collecting diagnostic data.
+
