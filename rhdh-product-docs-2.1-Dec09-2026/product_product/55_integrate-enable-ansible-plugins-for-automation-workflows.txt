@@ -1,0 +1,35 @@
+# Integrate
+
+## Enable Ansible plugins for automation workflows
+
+### Enable Ansible plugins for automation workflows
+
+Use the Ansible plugins for Red Hat Developer Hub to integrate Ansible Automation Platform capabilities into your developer portal.
+
+### Installing Ansible plugins for Red Hat Developer Hub
+
+Access Ansible-specific portal experience with curated learning paths, push-button content creation, and integrated development tools.
+
+Ansible plugins for Red Hat Developer Hub deliver an Ansible-specific portal experience with curated learning paths,
+push-button content creation, integrated development tools, and other opinionated resources.
+
+* Installing Ansible plug-ins for Red Hat Developer Hub
+
+### Using Ansible plug-ins for Red Hat Developer Hub
+
+Ansible plug-ins for Red Hat Developer Hub deliver an Ansible-specific portal experience with curated learning paths,
+push-button content creation, integrated development tools, and other opinionated resources.
+
+
+[IMPORTANT]
+----
+These features are for Technology Preview only. Technology Preview features are not supported with Red Hat production service level agreements (SLAs), might not be functionally complete, and Red Hat does not recommend using them for production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.
+For more information on Red Hat Technology Preview features, see Technology Preview Features Scope.
+----
+
+* Technology Preview Features Scope
+* Red Hat Developer Support Policy
+* Using Ansible plug-ins for Red Hat Developer Hub
+
+# Optimize
+

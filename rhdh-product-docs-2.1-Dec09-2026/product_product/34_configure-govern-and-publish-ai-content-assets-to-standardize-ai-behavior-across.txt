@@ -1,0 +1,189 @@
+# Configure
+
+## Govern and publish AI content assets to standardize AI behavior across teams
+
+### Govern and publish AI content assets to standardize AI behavior across teams
+
+As a Platform Engineer, use the AiResource entity kind to publish governed, authoritative AI content assets and to manage their ownership, lifecycle, and availability in the Red Hat Developer Hub (RHDH) Software Catalog.
+
+
+[IMPORTANT]
+----
+Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+For the developer workflow of registering and discovering AI content assets, see the corresponding job in the Develop documentation.
+
+* The AiResource entity for AI content assets
+
+### Governance guidance for AiResource entities
+
+As a platform engineer, you can use AiResource entities to publish governed, authoritative AI content assets for your organization. Use the following guidance to manage the ownership, lifecycle, and availability of AI content assets.
+
+Ownership and access control
+
+Each AiResource entity declares an owner in the spec.owner field. Ownership and access are enforced by the existing catalog role-based access control (RBAC) model. No RBAC controls are specific to the AiResource kind. The permissions that govern other catalog entities apply to AiResource entities in the same way.
+
+Lifecycle:: Set lifecycle: experimental to signal to developers that the asset definition might change.
+Air-gapped environments:: AiResource entities are fully supported in air-gapped environments:
+* The catalog-info.yaml file is ingested from your internal source control.
+* OCI image references can point to internal registries, such as an on-premise Quay.io instance or an internal container registry.
+
+
+[NOTE]
+----
+Because the catalog records the asset location only and does not pull or run OCI image content, external connectivity is not required for catalog indexing.
+----
+
+Promoting best practices:: Publish Red Hat-curated or organization-curated reference AiResource entities, and provide a Software Template that helps teams create new entities with valid examples for both source repository and OCI image assets.
+
+### AI model and agent ingestion with the OGX entity provider
+
+
+[IMPORTANT]
+----
+This section describes Developer Preview features in the OpenShift AI Connector for Red Hat Developer Hub plugin. Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+The OGX entity provider ingests AI models and AI agents into the Red Hat Developer Hub (RHDH) catalog so that developer teams can discover and consume them alongside other catalog entities.
+
+The OGX entity provider reads from the models API from OGX, formerly known as LlamaStack, which is provided by Red Hat OpenShift AI (RHOAI) 3.5 and later. OGX is a unified AI runtime environment that integrates model inference, embedding generation, vector storage, and retrieval services, and provides a models API that lists the large language models (LLMs) that OGX is configured to access. Because OGX is another subcomponent of RHOAI, the OGX entity provider broadens the scope of the OpenShift AI Connector for Red Hat Developer Hub, which already connects RHDH to RHOAI capabilities such as model servers deployed using KServe. Model servers managed by OGX are also included in the RHDH catalog. It performs two tasks:
+
+Ingests AI models:: The provider queries the models API from OGX for the models that it lists and represents them in the catalog as AiModelServerAPI entities. The AiModelServerAPI entity kind was introduced in RHDH 2.1 to represent AI model servers and the models that they serve. This is the same entity kind that the OpenShift AI Connector for Red Hat Developer Hub uses to represent RHOAI model servers through its model catalog and model-serving (KServe) plugins. For more information, see the Accelerate AI development with OpenShift AI Connector for Red Hat Developer Hub guide.
+Imports AI agents:: Since OGX does not provide an endpoint for discovering agents, as a potential convenience, the provider reads the OpenAI Agent SDK compatible agents that you define in its configuration and imports them into the catalog as AiResource entities with spec.type: agent. The agent value of spec.type extends the existing upstream AiResource entity kind, which represents AI skills and rules.
+
+You can also define AiResource entities with spec.type: agent in traditional catalog-info.yaml files that you register into the catalog through the RHDH console. These entities use the same schema that the provider imports. The AI Asset entity model reference provides an example AiResource agent entity and the annotations that it requires.
+
+The AI Asset entity model reference provides the full mapping of AI asset categories to entity kinds, and the annotations that classify each entity.
+
+* AI Asset entity model reference
+* Configure the OGX entity provider
+* OGX entity provider configuration reference
+
+### Configure the OGX entity provider
+
+
+[IMPORTANT]
+----
+This section describes Developer Preview features in the OpenShift AI Connector for Red Hat Developer Hub plugin. Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+Configure the OGX entity provider to ingest AI models from the models API from OGX and to import OpenAI Agent SDK-compatible agents into the Red Hat Developer Hub (RHDH) Catalog. You define the provider under the ai-catalog.entityProviders.ogx key in your app-config.yaml file.
+
+* You have installed the AI Catalog plugins that provide the OGX entity provider and register the AiResource and AiModelServerAPI entity kinds.
+* You have the base URL of the models API from OGX.
+* For a server that requires authentication, you have created a Kubernetes Secret that holds the API key.
+
+1. Add the OGX entity provider to your app-config.yaml file. The following example configures the provider to fetch models from the models API from OGX and to import two agents:
+
+```yaml
+ai-catalog:
+  entityProviders:
+    ogx:
+      baseUrl: ${BOOST_OGX_URL:-http://localhost:8321}
+      defaultAgent: router
+      maxAgentTurns: 10
+      apiKey: ${OGX_API_KEY:-}
+      caData: ${OGX_CA_DATA:-}
+      skipTLSVerify: false
+      agents:
+        - id: router
+          name: FantaCo Router
+          description: Customer service router that classifies and transfers to specialists.
+          instructions: |
+            You are a customer service router. Classify the user's question and
+            transfer it to the appropriate specialist agent.
+          handoffs:
+            - legal
+          model: ${BOOST_MODEL:-}
+          lifecycleStage: published
+          createdBy: user:default/admin
+        - id: legal
+          name: Legal
+          description: Handles questions about licenses, contracts, and compliance.
+          handoffDescription: Handles questions about licenses, contracts, and compliance.
+          instructions: |
+            You are the Legal specialist. Answer the user's legal query based on
+            the relevant documents in the knowledge base.
+          enableRAG: true
+          model: ${BOOST_MODEL:-}
+          lifecycleStage: published
+          createdBy: user:default/admin
+```
+
+
+For the full list of provider and agent fields, see OGX entity provider configuration reference.
+2. Allow the AiResource and AiModelServerAPI entity kinds in your catalog rules by adding them to your app-config.yaml file:
+
+```yaml
+catalog:
+  rules:
+    - allow:
+        [
+          Component,
+          System,
+          Group,
+          User,
+          Resource,
+          Location,
+          Template,
+          API,
+          AiResource,
+          AiModelServerAPI,
+        ]
+```
+
+3. Optional: To authenticate to OGX over HTTPS, reference the API key and, if required, the certificate authority (CA) bundle from a Kubernetes Secret rather than storing them inline. Mount the Secret values as environment variables, and reference them in your configuration:
+
+```yaml
+ai-catalog:
+  entityProviders:
+    ogx:
+      baseUrl: https://ogx.apps.example.com
+      apiKey: ${OGX_API_KEY}
+      caData: ${OGX_CA_DATA}
+      skipTLSVerify: false
+```
+
+
+where:
+apiKey:: The API key or token that the provider uses to authenticate to OGX. The apiKey, caData, and skipTLSVerify fields use the same format as the Backstage Kubernetes plugin.
+caData:: The base64-encoded PEM CA bundle for OGX, required when the server presents a self-signed or internally signed certificate.
+skipTLSVerify:: Whether to skip TLS verification of the OGX server certificate. Set this to false in production.
+
+* Restart your RHDH instance and confirm the following in the RHDH Catalog:
+* The models that are listed by the models API from OGX appear as AiModelServerAPI entities.
+* The agents that you defined in the provider configuration appear as AiResource entities with spec.type: agent.
+
+* OGX entity provider configuration reference
+
+#### OGX entity provider configuration reference
+
+
+[IMPORTANT]
+----
+This section describes Developer Preview features in the OpenShift AI Connector for Red Hat Developer Hub plugin. Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+Use this reference to configure the OGX entity provider under the ai-catalog.entityProviders.ogx key in your app-config.yaml file.
+
+##### Provider fields
+
+The following fields configure how the provider connects to OGX and how it imports agents.
+
+
+
+##### Agent fields
+
+Each entry in the agents list defines one agent. The provider imports each agent as an AiResource entity with spec.type: agent.
+
+
+
+* Configure the OGX entity provider
+
+# Secure
+

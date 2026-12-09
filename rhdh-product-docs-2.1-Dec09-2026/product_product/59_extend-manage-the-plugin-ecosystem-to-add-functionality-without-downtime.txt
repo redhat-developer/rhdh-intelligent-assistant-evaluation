@@ -1,0 +1,1536 @@
+# Extend
+
+## Manage the plugin ecosystem to add functionality without downtime
+
+### Manage the plugin ecosystem to add functionality without downtime
+
+Discover, install, and manage dynamic plugins to extend Red Hat Developer Hub with new capabilities. Dynamic plugins load at runtime from a configured root directory, enabling platform teams to add functionality without rebuilding the application or scheduling downtime.
+
+### Install dynamic plugins
+
+#### Dynamic plugin installation
+
+Install dynamic plugins through the Operator or Helm chart to add capabilities to Red Hat Developer Hub. In Red Hat Developer Hub 2.1, the application discovers new front-end system (NFS) extensions from installed plugins by default. dynamicPlugins.frontend does not register routes or components.
+
+#### Dynamic Plugins
+
+Red Hat Developer Hub implements a dynamic plugin system. You can install, configure, and load plugins at runtime without changing or rebuilding the application. You only need a restart. You can load these plugins from NPM, tarballs, or OCI compliant container images.
+
+With dynamic plugins, instead of modifying the Backstage application itself, you create a dynamic-plugins.yaml file to specify the plugins that Red Hat Developer Hub will install and enable at startup. For example, the following configuration loads a plugin named plugin-name, which is stored in a Quay.io container image at quay.io/account-name/image-name:
+
+
+```yaml
+plugins:
+  - package: oci://quay.io/account-name/image-name:tag
+    disabled: false
+    pluginConfig: {}
+```
+
+
+
+[NOTE]
+----
+In RHDH 2.1, bundled Dynamic Plugin Wrappers are removed from the RHDH image. Plugins are consumed as OCI artifacts only. A plugin that uses a local wrapper path, such as package: ./dynamic-plugins/dist/<plugin-name>, no longer resolves. If you are upgrading from an earlier release, replace each local wrapper path with an OCI reference. For more information, see the migration guide.
+----
+
+#### Install with Operator
+
+##### Install with Operator
+
+Configure the Red Hat Developer Hub Operator custom resource to install dynamic plugins with dependency management and resource specifications. The Operator automates plugin lifecycle operations during deployments.
+
+##### Install dynamic plugins with the Red Hat Developer Hub Operator
+
+You can store the configuration for dynamic plugins in a ConfigMap object that your Backstage custom resource (CR) can reference.
+
+Dynamic plugins might require you to configure certain Kubernetes resources. The documentation refers to these resources as plugin dependencies. For more information, see Dynamic plugins dependency management.
+
+In Red Hat Developer Hub (RHDH), you can automatically create these resources when you apply the Backstage CR to the cluster.
+
+
+[NOTE]
+----
+If the pluginConfig field references environment variables, you must define the variables in your <my_product_secrets> secret.
+----
+
+1. From the OpenShift Container Platform web console, select the ConfigMaps tab.
+2. Click Create ConfigMap.
+3. From the Create ConfigMap page, select the YAML view option in Configure via and edit the file, if needed.
+
+The following example shows a ConfigMap object using the GitHub dynamic plugin:
+
+```yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: dynamic-plugins-rhdh
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      - package: ref://backstage-plugin-catalog-backend-module-github
+        enabled: true
+        pluginConfig:
+          catalog:
+            providers:
+              github:
+                organization: "${GITHUB_ORG}"
+                schedule:
+                  frequency: { minutes: 1 }
+                  timeout: { minutes: 1 }
+                  initialDelay: { seconds: 100 }
+```
+
+4. Click Create.
+5. Go to the Topology view.
+6. Click the overflow menu for the Red Hat Developer Hub instance that you want to use and select Edit Backstage to load the YAML view of the Red Hat Developer Hub instance.
+![Editing Backstage from the Topology view]
+7. Add the dynamicPluginsConfigMapName field to your Backstage CR. For example:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: my-rhdh
+spec:
+  application:
+    dynamicPluginsConfigMapName: dynamic-plugins-rhdh
+```
+
+8. Click Save.
+9. Navigate back to the Topology view and wait for the Red Hat Developer Hub pod to start.
+10. Click the Open URL icon to start using the Red Hat Developer Hub platform with the new configuration changes.
+
+* Ensure that the system loads the dynamic plugins configuration, by appending /api/dynamic-plugins-info/loaded-plugins to your Red Hat Developer Hub root URL and checking the list of plugins:
+
+The following example shows a list of plugins:
+
+```json
+[
+  {
+    "name": "backstage-plugin-catalog-backend-module-github-dynamic",
+    "version": "0.5.2",
+    "platform": "node",
+    "role": "backend-plugin-module"
+  },
+  {
+    "name": "backstage-plugin-techdocs",
+    "version": "1.10.0",
+    "role": "frontend-plugin",
+    "platform": "web"
+  },
+  {
+    "name": "backstage-plugin-techdocs-backend-dynamic",
+    "version": "1.9.5",
+    "platform": "node",
+    "role": "backend-plugin"
+  },
+]
+```
+
+
+#### Dynamic plugin dependency requirements and resource specifications
+
+Dynamic plugins configured for the Backstage custom resource (CR) might require Kubernetes resources called plugin dependencies, which RHDH creates automatically when you apply the CR.
+
+##### Cluster level plugin dependencies configuration
+
+You can configure plugin dependencies by including the required Kubernetes resources in the /config/profile/{PROFILE}/plugin-deps directory. You must add the required resources as Kubernetes manifests in YAML format in the plugin-deps directory.
+
+Example showing how to add example-dep1.yaml and example-dep2.yaml as plugin dependencies:
+
+
+```terminal
+config/
+  profile/
+    rhdh/
+     kustomization.yaml
+     plugin-deps/
+        example-dep1.yaml
+        example-dep2.yaml
+```
+
+
+
+[NOTE]
+----
+* If a resource manifest does not specify a namespace, the Operator creates it in the namespace of the Backstage CR.
+* Resources can contain {{backstage-name}} and {{backstage-ns}} placeholders.
+The Operator replaces the {{backstage-name}} placeholder with the name of the Backstage CR, and replaces the {{backstage-ns}} placeholder with the namespace of the Backstage CR.
+----
+
+The kustomization.yaml file must contain the following lines:
+
+
+```yaml
+configMapGenerator:
+  - files:
+      - plugin-deps/example-dep1.yaml
+      - plugin-deps/example-dep2.yaml
+    name: plugin-deps
+```
+
+
+##### Plugin dependencies infrastructure
+
+To install infrastructural resources that plugin dependencies require, for example, other Operators or custom resources (CR), you can include these in the /config/profile/{PROFILE}/plugin-infra directory.
+
+To create these infrastructural resources (along with the Operator deployment), use the make plugin-infra command.
+
+
+[NOTE]
+----
+On a production cluster, use this command with caution as it might reconfigure cluster-scoped resources.
+----
+
+##### Plugin configuration
+
+You must reference the plugin dependencies in the dependencies field of the plugin configuration when you apply the Backstage CR.
+
+The Operator creates the resources that the files in the plugin-deps directory describe.
+
+You can reference plugin dependencies in the dynamic-plugins ConfigMap that can either be part of the default profile configuration for all Backstage custom resources or part of the ConfigMap referenced in the Backstage CR. In Red Hat Developer Hub, you can include plugin dependencies in the dynamic plugin configuration.
+
+Each dependencies.ref value can either match the full file name or serve as a prefix for the file name. The Operator creates the resources that the files in the plugin-deps directory describe that start with the specified ref value or exactly match it
+
+Example showing how to add example-dep plugin dependency:
+
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: default-dynamic-plugins
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      - disabled: false
+        package: "path-or-url-to-example-plugin"
+        dependencies:
+          - ref: example-dep
+```
+
+
+#### Install with Helm chart
+
+##### Install with Helm chart
+
+Configure the Helm chart values file to install dynamic plugins during Red Hat Developer Hub deployment. The Helm chart approach provides fine-grained control over plugin packages and their initialization parameters.
+
+##### Installing dynamic plugins using the Helm chart
+
+You can deploy a Developer Hub instance by using a Helm chart, which is a flexible installation method. With the Helm chart, you can load dynamic plugins into your Developer Hub instance without having to recompile your code or rebuild the container.
+
+To install dynamic plugins in Developer Hub using Helm, add the following dynamicPlugins parameters in your Helm chart:
+
+* plugins: the dynamic plugins list intended for installation. By default, the list is empty. You can populate the plugins list with the following fields:
+* package: a package specification for the dynamic plugin package that you want to install. You can use a package for either a local or an external dynamic plugin installation. For a local installation, use a path to the local folder containing the dynamic plugin. For an external installation, use a package specification from a public NPM repository.
+* integrity (required for external packages): an integrity checksum in the form of <alg>-<digest> specific to the package. Supported algorithms include sha256, sha384 and sha512.
+* pluginConfig: an optional plugin-specific app-config.yaml YAML fragment. See plugin configuration for more information.
+* enabled: enables the dynamic plugin if set to true. Default: true.
+* forceDownload: Set the value to true to force a reinstall of the plugin, bypassing the cache. The default value is false.
+* pullPolicy: Similar to the forceDownload parameter and is consistent with other image container platforms. You can use one of the following values for this key:
+* Always: This value compares the image digest in the remote registry and downloads the artifact if it has changed, even if you downloaded the plugin before.
+* IfNotPresent: This value downloads the artifact if it is not already present in the dynamic-plugins-root folder, without checking image digests.
+
+[NOTE]
+----
+The pullPolicy setting is also applied to the NPM downloading method, although Always will download the remote artifact without a digest check. The existing forceDownload option remains functional, however, the pullPolicy option takes precedence. The forceDownload option might be deprecated in a future Developer Hub release.
+----
+* includes: a list of YAML files using the same syntax.
+
+
+[NOTE]
+----
+The system merges the plugins list in the includes file with the plugins list in the main Helm values. If both plugins lists mention a plugin package, the plugins fields in the main Helm values override the plugins fields in the includes file. The default configuration has the dynamic-plugins.default.yaml file, which has all of the dynamic plugins preinstalled in Developer Hub, whether enabled or disabled by default.
+----
+
+##### Example configurations
+
+The following examples show how to configure the Helm chart for specific types of dynamic plugin installations.
+
+Configuring a local plugin and an external plugin when the external plugin requires a specific configuration:
+
+
+```yaml
+dynamicPlugins:
+  plugins:
+    - package: <alocal package-spec used by npm pack>
+    - package: <external package-spec used by npm pack>
+      integrity: sha512-<some hash>
+      pluginConfig: ...
+```
+
+
+Disabling a plugin from an included file:
+
+
+```yaml
+dynamicPlugins:
+  includes:
+    - dynamic-plugins.default.yaml
+  plugins:
+    - package: <some imported plugins listed in dynamic-plugins.default.yaml>
+      enabled: false
+```
+
+
+Enabling a plugin from an included file:
+
+
+```yaml
+dynamicPlugins:
+  includes:
+    - dynamic-plugins.default.yaml
+  plugins:
+    - package: <some imported plugin listed in dynamic-plugins.default.yaml>
+      enabled: true
+```
+
+
+Enabling a plugin that an included file disables:
+
+
+```yaml
+dynamicPlugins:
+  includes:
+    - dynamic-plugins.default.yaml
+  plugins:
+    - package: <some disabled plugin listed in dynamic-plugins.default.yaml>
+      enabled: true # overrides enabled: false from the included file
+```
+
+
+#### Install in an air-gapped environment using the Helm chart
+
+You can install external plugins in an air-gapped environment by setting up a custom NPM registry.
+
+You can configure the NPM registry URL and authentication information for dynamic plugin packages by using a Helm chart. For dynamic plugin packages obtained through npm pack, you can use a .npmrc file.
+
+Using the Helm chart, add the .npmrc file to the NPM registry by creating a secret. For example:
+
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: <release_name>-dynamic-plugins-npmrc
+type: Opaque
+stringData:
+  .npmrc: |
+    registry=<registry_link>
+    //<registry_link>:_authToken=<auth_token>
+          ...
+```
+
+
+Replace <release_name> with your Helm release name. This name is a unique identifier for each chart installation in the Kubernetes cluster.
+
+#### Install in an air-gapped environment using the Operator
+
+To install external dynamic plugins in an air-gapped environment, configure a custom NPM registry by mounting a secret into the Developer Hub Operator.
+
+* An OpenShift Container Platform administrator has installed the Red Hat Developer Hub Operator.
+* You have set up a custom NPM registry that is accessible from within your cluster and contains the required dynamic plugin packages.
+
+1. Create a secret containing your .npmrc configuration that points to your internal NPM registry:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dynamic-plugins-npmrc
+type: Opaque
+stringData:
+  .npmrc: |
+    registry=https://<your_internal_registry>
+    //<your_internal_registry>:_authToken=<your_auth_token>
+```
+
+2. Apply the secret to your namespace:
+
+```terminal
+$ oc apply -f dynamic-plugins-npmrc.yaml -n my-rhdh-project
+```
+
+3. Add the secret to the spec.application.extraFiles.secrets field in your Backstage custom resource, targeting the install-dynamic-plugins init container:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: my-rhdh
+spec:
+  application:
+    extraFiles:
+      secrets:
+        - name: dynamic-plugins-npmrc
+          mountPath: /opt/app-root/src/.npmrc.dynamic-plugins
+          containers:
+            - install-dynamic-plugins
+```
+
+
+The install-dynamic-plugins init container reads the .npmrc file from /opt/app-root/src/.npmrc.dynamic-plugins/.npmrc to resolve plugin packages from your internal registry.
+4. Apply the updated custom resource:
+
+```terminal
+$ oc apply -f my-rhdh.yaml -n my-rhdh-project
+```
+
+
+* Verify that the init container used your custom registry by checking the init container logs:
+
+```terminal
+$ oc logs -c install-dynamic-plugins deploy/backstage-my-rhdh
+```
+
+
+#### Configure additional dynamic plugins in an air-gapped environment
+
+To add dynamic plugins to an air-gapped deployment, mirror the plugin OCI artifacts to your internal registry and enable the plugins in your dynamic plugins configuration.
+
+* You have installed Red Hat Developer Hub in an air-gapped environment. See Install in an air-gapped environment.
+* Your internal registry is reachable from the cluster and either contains the plugin OCI artifacts or can receive them.
+* You have access to the dynamic plugins configuration for your Red Hat Developer Hub instance.
+
+1. Identify the OCI artifact references for the plugins that you want to add.
+
+For Red Hat Developer Hub plugins, find the package references in the dynamic-plugins.default.yaml file inside the plugin catalog index image. For third-party plugins, see the plugin vendor documentation.
+
+[NOTE]
+----
+If you mirrored the full plugin catalog index during installation, the plugin artifacts are already available in your internal registry. Skip to the step that adds the plugins to your dynamic plugins configuration.
+Supported Red Hat Developer Hub plugins, including the Orchestrator plugins, are distributed as OCI artifacts. Configure a custom NPM registry only for plugins that are distributed as NPM packages.
+----
+2. If the plugin artifacts are not available in your internal registry, download the plugin mirroring script:
+
+```terminal
+$ curl -sSLO https://raw.githubusercontent.com/redhat-developer/rhdh-operator/refs/heads/release-2.1/.rhdh/scripts/mirror-plugins.sh
+```
+
+3. Mirror the plugin artifacts to your internal registry:
+
+```terminal
+$ bash mirror-plugins.sh \
+    --plugins oci://registry.access.redhat.com/rhdh/<plugin_name>:<tag> \
+    --to-registry <my.registry.example.com>
+```
+
+
+where:
+<plugin_name>:: Enter the name of the plugin OCI artifact.
+<my.registry.example.com>:: Enter the URL of your internal registry.
+
+For more information, see Mirror specific plugins.
+4. Add the mirrored plugins to your dynamic plugins configuration.
+
+For an Operator deployment, add the plugins to the dynamic-plugins.yaml key in the ConfigMap that your Backstage custom resource references in spec.application.dynamicPluginsConfigMapName:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dynamic-plugins-rhdh
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      - package: oci://<my.registry.example.com>/rhdh/<plugin_name>:<tag>
+        enabled: true
+```
+
+
+For a Helm deployment, add the plugins to the dynamicPlugins.plugins field in your Helm values file:
+
+```yaml
+dynamicPlugins:
+  plugins:
+    - package: oci://<my.registry.example.com>/rhdh/<plugin_name>:<tag>
+      enabled: true
+```
+
+5. If the plugin requires dependencies or plugin-specific configuration, add the dependencies and pluginConfig fields to the plugin entry.
+
+For example, the Orchestrator plugins require the sonataflow dependency and additional configuration. For more information, see Install Orchestrator in an air-gapped environment.
+6. Apply the configuration.
+
+For an Operator deployment, apply the updated ConfigMap and restart the Developer Hub Pod. For a Helm deployment, upgrade the release by running the helm upgrade command with the updated values file.
+
+* Append /api/dynamic-plugins-info/loaded-plugins to your Developer Hub root URL and confirm that the plugin is listed.
+
+#### Mirror dynamic plugins in disconnected environments
+
+##### Mirror dynamic plugins in disconnected environments
+
+Mirror dynamic plugin OCI artifacts to a local registry for deployments in restricted or air-gapped environments. Red Hat Developer Hub distributes plugins as Open Container Initiative (OCI) artifacts that must be accessible from within the cluster network.
+
+After you mirror the plugin artifacts, add the mirrored plugins to your dynamic plugins configuration.
+
+* Configure additional dynamic plugins in an air-gapped environment
+* Install in an air-gapped environment
+
+##### Mirror to a partially disconnected environment
+
+Use this procedure to mirror plugins from a catalog index to a partially disconnected environment.
+
+1. Download the plugin mirroring script by running the following command:
+
+```terminal
+$ curl -sSLO https://raw.githubusercontent.com/redhat-developer/rhdh-operator/refs/heads/release-2.1/.rhdh/scripts/mirror-plugins.sh
+```
+
+2. Mirror the plugin catalog index and all referenced plugin OCI artifacts to your target registry by running the following command:
+
+```terminal
+$ bash mirror-plugins.sh \
+  --plugin-index oci://registry.access.redhat.com/rhdh/plugin-catalog-index:2.1 \
+  --to-registry <target_registry>
+```
+
+
+where:
+<target_registry>:: Enter the URL of the target mirror registry, such as, registry.example.com.
+
+[NOTE]
+----
+The script can take several minutes to complete. It mirrors the catalog index image and all plugin OCI artifacts that the index references.
+----
+
+##### Mirror to a fully disconnected environment
+
+This two-phase process exports plugins to disk from a connected host, transfers them to a restricted network, then imports them to your internal registry.
+
+1. Download the plugin mirroring script by running the following command:
+
+```terminal
+$ curl -sSLO https://raw.githubusercontent.com/redhat-developer/rhdh-operator/refs/heads/release-2.1/.rhdh/scripts/mirror-plugins.sh
+```
+
+2. Export the plugin catalog index and all referenced plugin OCI artifacts to disk by running the following command:
+
+```terminal
+$ bash mirror-plugins.sh \
+  --plugin-index oci://registry.access.redhat.com/rhdh/plugin-catalog-index:2.1 \
+  --to-dir <my_plugin_mirror_dir>
+```
+
+
+where:
+<my_plugin_mirror_dir>:: Enter the absolute path to a directory where you want to export the plugin artifacts, for example, /home/user/rhdh-plugins-mirror.
+
+[NOTE]
+----
+The script can take several minutes to complete. It mirrors the catalog index image and all plugin OCI artifacts that the index references.
+----
+3. Transfer the directory specified by the --to-dir option to your disconnected environment.
+4. From a machine in your disconnected environment that has access to the target mirror registry, import the plugin artifacts by running the following command:
+
+```terminal
+$ bash mirror-plugins.sh \
+  --from-dir <my_plugin_mirror_dir> \
+  --to-registry <target_registry>
+```
+
+
+where:
+<my_plugin_mirror_dir>:: Enter the path to the directory containing the exported plugin artifacts.
+<target_registry>:: Enter the URL of the target mirror registry, for example, registry.example.com.
+
+##### Mirror specific plugins
+
+Use this procedure to mirror specific plugins by specifying their OCI URLs directly.
+
+1. Download the mirroring script:
+
+```terminal
+$ curl -sSLO https://raw.githubusercontent.com/redhat-developer/rhdh-operator/refs/heads/release-2.1/.rhdh/scripts/mirror-plugins.sh
+```
+
+2. To mirror individual plugins by specifying their OCI URLs directly, run the mirroring script by using the bash command with the appropriate set of options:
+
+For example:
+
+```terminal
+bash mirror-plugins.sh \
+    --plugins oci://quay.io/rhdh-plugin-catalog/backstage-community-plugin-quay:<tag> \
+              oci://quay.io/rhdh-plugin-catalog/backstage-community-plugin-github-actions:<tag> \
+    --to-registry <my.registry.example.com>
+```
+
+
+where:
+<tag>:: Enter your RHDH version and the plugin version, in the format <rhdh-version>--<plugin-version>.
+To find these versions, complete the following steps:
+3. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for RHDH 1.10, use the format 1.10--<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+
+where:
+--to-registry <my.registry.example.com>:: Enter the URL for the target mirror registry where you want to mirror the catalog index.
+
+##### Mirror plugins from a file
+
+Use this procedure to mirror plugins from a file containing a list of plugin URLs.
+
+1. Create a text file listing the plugins to mirror (one per line), as follows:
+
+Example plugins.txt file:
+
+```text
+oci://quay.io/rhdh-plugin-catalog/backstage-community-plugin-quay:<tag>
+oci://quay.io/rhdh-plugin-catalog/backstage-community-plugin-github-actions:<tag>
+oci://quay.io/rhdh-plugin-catalog/backstage-community-plugin-azure-devops:<tag>
+```
+
+
+where:
+<tag>:: Enter your RHDH version and the plugin version, in the format <rhdh-version>--<plugin-version>.
+To find these versions, complete the following steps:
+2. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for RHDH 1.10, use the format 1.10--<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+3. Download the mirroring script:
+
+```terminal
+$ curl -sSLO https://raw.githubusercontent.com/redhat-developer/rhdh-operator/refs/heads/release-2.1/.rhdh/scripts/mirror-plugins.sh
+```
+
+4. Run the mirroring script by using the bash command with the appropriate set of options:
+
+For example:
+
+```terminal
+bash mirror-plugins.sh \
+    --plugin-list plugins.txt \
+    --to-registry <my.registry.example.com>
+```
+
+
+where:
+--plugin-list plugins.txt:: A text file listing the plugins to mirror.
+--to-registry <my.registry.example.com>:: Enter the URL for the target mirror registry where you want to mirror the catalog index.
+
+##### Combine plugin sources
+
+You can combine any of the plugin sources (for example, catalog index, plugin list file, and direct URLs) in a single mirroring operation. The script automatically deduplicates plugins if the same plugin is present in many sources.
+
+1. Download the mirroring script:
+
+```terminal
+$ curl -sSLO https://raw.githubusercontent.com/redhat-developer/rhdh-operator/refs/heads/release-2.1/.rhdh/scripts/mirror-plugins.sh
+```
+
+2. To combine many plugin sources, run the mirroring script by using the bash command with the appropriate set of options:
+
+For example:
+
+```terminal
+bash mirror-plugins.sh \
+    --plugin-index oci://registry.access.redhat.com/rhdh/plugin-catalog-index:1.9 \
+    --plugin-list custom-plugins.txt \
+    --plugins 'oci://registry.internal.example.com/custom/my-plugin:1.0' \
+    --to-registry registry.example.com
+```
+
+
+where:
+--plugin-list custom-plugins.txt:: A text file listing the plugins to mirror.
+--to-registry <my.registry.example.com>:: Enter the URL for the target mirror registry where you want to mirror the catalog index.
+
+#### Install an NFS custom plugin in Red Hat Developer Hub
+
+To install a custom front-end plugin in Red Hat Developer Hub 2.1, create a plugin for the new front-end system (NFS) and package it as an OCI image. The generated plugin declares NFS extensions without Scalprum configuration or a callback manifest.
+
+* You have Node.js 22, Yarn 4, Podman, and access to an OCI registry. The CLI packaging step also requires bash, npm 7 or later, and tar on your PATH.
+* You have access to the dynamic plugin configuration for your RHDH instance.
+
+Replace <your_namespace> in the following commands and configuration with your Quay.io namespace.
+
+1. Generate a front-end plugin matched to RHDH 2.1:
+
+```terminal
+$ npx @red-hat-developer-hub/cli@2.1.0 plugin new simple-example --type frontend --rhdh-version 2.1.0
+```
+
+
+The generated project default-exports an NFS plugin from its root entry point and includes a dev/ harness. You can add extension blueprints before packaging it.
+2. Change to the plugin directory:
+
+```terminal
+$ cd simple-example
+```
+
+3. Install the plugin dependencies:
+
+```terminal
+$ yarn install
+```
+
+4. Export the plugin:
+
+```terminal
+$ npx @red-hat-developer-hub/cli@2.1.0 plugin export
+```
+
+
+The front-end export writes standard module federation assets under dist-dynamic/dist/, including remoteEntry.js, and NFS feature metadata in the exported package. It does not create dist-scalprum/.
+5. Package the plugin as an OCI image:
+
+```terminal
+$ npx @red-hat-developer-hub/cli@2.1.0 plugin package --tag quay.io/<your_namespace>/simple-example:v1
+```
+
+6. Log in to Quay.io:
+
+```terminal
+$ podman login quay.io
+```
+
+7. Push the image:
+
+```terminal
+$ podman push quay.io/<your_namespace>/simple-example:v1
+```
+
+8. Add the image to the dynamic plugin configuration:
+
+```yaml
+plugins:
+  - package: oci://quay.io/<your_namespace>/simple-example:v1
+    enabled: true
+```
+
+
+Plugin installation does not require a pluginConfig.dynamicPlugins.frontend block. The application discovers the installed plugin&#8217;s extensions by default. Use app.extensions in your application configuration only to disable or customize a specific extension.
+
+After RHDH restarts, open the page supplied by the generated plugin. If the page is missing, check the backend logs for a missing front-end manifest and the browser console for a skipped NFS feature export.
+
+* Configuration key mapping from old to new front-end system
+
+### Install plugins using custom certificates to secure private registry connections
+
+#### Install plugins using custom certificates to secure private registry connections
+
+Install OCI plugins from internal registries served over HTTPS with corporate CA certificates. Custom certificate configuration ensures Red Hat Developer Hub trusts your private registry connections during plugin installation.
+
+#### Install from secure container registries
+
+Use this procedure to install plugins from OCI registries by configuring per-registry TLS certificates.
+
+1. Create a ConfigMap from the CA certificate in the namespace where you are deploying your RHDH instance:
+
+```terminal
+oc create configmap registry-ca-crt --from-file=ca.crt
+```
+
+2. Mount the CA certificate ConfigMap into your RHDH configuration:
+1. For a Helm chart installation, update your Helm chart configuration file, as follows:
+
+```yaml
+extraVolumes:
+  - name: registry-ca-crt
+    configMap:
+      name: registry-ca-crt
+dynamicPlugins:
+  initContainer:
+    extraVolumeMounts:
+      - name: registry-ca-crt
+        # Hostname and port must match your target registry
+        mountPath: '/etc/containers/certs.d/reg.example.com:5000'
+```
+
+2. For Operator-based installations, update your Backstage Custom Resource (CR), as follows:
+
+```yaml
+spec:
+  application:
+    extraFiles:
+      configMaps:
+        - name: registry-ca-crt
+          # Hostname and port must match your target registry
+          mountPath: '/etc/containers/certs.d/reg.example.com:5000'
+          containers:
+            - install-dynamic-plugins
+```
+
+
+#### Install using trusted certificate authorities
+
+Use this procedure to install plugins from OCI registries by mounting a CA bundle.
+
+1. Create a ConfigMap from the CA bundle in the namespace where you are deploying your RHDH instance:
+
+```terminal
+oc create configmap registry-ca-bundle --from-file=ca-bundle.crt
+```
+
+2. Mount the CA bundle ConfigMap into your RHDH configuration
+1. For a Helm chart installation, update your Helm chart configuration file, as follows:
+
+```yaml
+extraVolumes:
+  - name: registry-ca-bundle
+    configMap:
+      name: registry-ca-bundle
+dynamicPlugins:
+  initContainer:
+    extraVolumeMounts:
+      - name: registry-ca-bundle
+        mountPath: /etc/pki/tls/certs/
+```
+
+2. For Operator-based installations, update your Backstage Custom Resource (CR), as follows:
+
+```yaml
+spec:
+  application:
+    extraFiles:
+      configMaps:
+        - name: registry-ca-bundle
+          mountPath: /etc/pki/tls/certs/
+          containers:
+            # Note: Set to "*" instead if you want to mount it in all containers
+            - install-dynamic-plugins
+```
+
+
+#### Install with cluster-wide trust bundles
+
+Use this procedure to install plugins from OCI registries in an OpenShift environment by using cluster-wide trusted CA bundles.
+
+* Your cluster administrator must add the trusted corporate CA bundle to the cluster-wide configuration. For more information, see Security and compliance in the OpenShift Container Platform documentation.
+
+1. Create an empty ConfigMap in the namespace where you are deploying your RHDH instance. You must add the config.openshift.io/inject-trusted-cabundle label to your ConfigMap, as follows:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trusted-ca
+  labels:
+    config.openshift.io/inject-trusted-cabundle: "true"
+```
+
+2. Wait for the cluster to inject the trusted CA bundle into the ConfigMap. You can verify with the following command:
+
+```terminal
+oc get cm trusted-ca
+```
+
+
+You should see a block of certificates under the ca-bundle.crt key.
+3. Mount the ConfigMap into the /etc/pki/ca-trust/extracted/pem path of the RHDH init container.
+1. For a Helm chart installation, update your Helm chart configuration file, as follows:
+
+```yaml
+extraVolumes:
+  - name: trusted-ca
+    configMap:
+      name: trusted-ca
+dynamicPlugins:
+  initContainer:
+    extraVolumeMounts:
+      - name: trusted-ca
+        mountPath: /etc/pki/ca-trust/extracted/pem
+```
+
+2. For Operator-based installations, update your Backstage Custom Resource (CR), as follows:
+
+```yaml
+spec:
+  application:
+    extraFiles:
+      configMaps:
+        - name: trusted-ca
+          mountPath: /etc/pki/ca-trust/extracted/pem
+          containers:
+            # Note: Set to "*" instead if you want to mount it in all containers
+            - install-dynamic-plugins
+```
+
+
+### Enable pre-loaded container plugins
+
+The RHDH container image preinstalls a set of dynamic plugins to enhance functionality. However, due to mandatory configuration requirements, the image disables most of the plugins.
+
+You can enable and configure the plugins in the RHDH container image. This includes how to manage the default configuration, set necessary environment variables, and ensure the proper functionality of the plugins within your application.
+
+
+[IMPORTANT]
+----
+Since RHDH 1.10, the latest version of the dynamic-plugins.default.yaml file exists in the plugin catalog index container image.
+----
+
+To retrieve the latest version of the dynamic-plugins.default.yaml file, run the following commands in your terminal:
+
+
+```shell
+$ unpack () {
+  if [[ ! $1 ]]; then
+    echo "Usage: unpack reg/org/container:tagorsha [file(s)-to-unpack-pattern]"
+    echo "Example: unpack quay.io/rhdh/plugin-catalog-index:2.1 dynamic-plugins.default.yaml"
+  else
+    local FILES=""
+    if [[ $2 ]]; then FILES="$2"; fi
+    local IMAGE="$1"
+    local DIR="${IMAGE//:/_}"
+    DIR="/tmp/${DIR//\//-}"
+    rm -fr "$DIR"; mkdir -p "$DIR"; container_id=$(podman create "${IMAGE}")
+    podman export $container_id -o /tmp/image.tar && tar xf /tmp/image.tar -C "${DIR}/" $FILES; podman rm $container_id; rm -f /tmp/image.tar
+    echo "Unpacked $IMAGE into $DIR"
+    cd $DIR;
+    if [[ $FILES ]]; then ls -la $FILES; else tree -d -L 3 -I "usr|root|buildinfo"; fi
+  fi
+}
+
+$ unpack registry.access.redhat.com/rhdh/plugin-catalog-index:2.1 dynamic-plugins.default.yaml
+
+# For a pre-GA CI container:
+$ unpack quay.io/rhdh/plugin-catalog-index:2.1 dynamic-plugins.default.yaml
+```
+
+
+* You have deployed the RHDH application, and have access to the logs of the install-dynamic-plugins init container.
+* You have the necessary permissions to change plugin configurations and access the application environment.
+* You have identified and set the required environment variables referenced by the plugin's default configuration. You must define these environment variables in the Helm chart or Operator configuration.
+
+1. Start your RHDH application and access the logs of the install-dynamic-plugins init container within the RHDH pod.
+2. Identify the Red Hat supported plugins that the system disables by default.
+3. If you need to provide additional configuration for the plugin, other than enabling it, copy the package configuration from the dynamic-plugins.default.yaml file you extracted above. For plugins that require no configuration, you can reference the plugin and set enabled: true as in the example below.
+4. Open the plugin configuration file (Custom Resource or ConfigMap) and locate the plugin entry you want to enable.
+
+The location of the plugin configuration file varies based on the deployment method. For more details, see Installing and viewing plugins in Red Hat Developer Hub.
+5. Set the enabled field to true and add the package name with the ref:// syntax:
+
+```yaml
+plugins:
+  - package: ref://backstage-community-plugin-analytics-provider-segment
+    enabled: true
+```
+
+The ref:// syntax resolves the plugin by name against the included catalog configuration. It requires no registry host, tag, or digest.
+For more information about how to configure dynamic plugins in Developer Hub, see Configuring dynamic plugins.
+
+1. Restart the RHDH application and verify that the plugin is successfully activated and configured.
+2. Verify the application logs for confirmation and ensure the plugin is functioning as expected.
+
+### Browse and manage available plugins using the Extensions UI
+
+#### Browse and manage available plugins using the Extensions UI
+
+Browse, install, and manage available plugins through the Extensions interface in Red Hat Developer Hub. The Extensions feature provides a centralized UI to discover plugins that extend platform functionality and streamline development workflows.
+
+#### Manage plugins
+
+##### Manage plugins
+
+Control access to plugin administration, configure persistent storage, and manage the plugin lifecycle through the Extensions UI. Role-based access control restricts who can install, enable, or disable plugins on the platform.
+
+##### Control plugin administration access
+
+You can add Extensions permissions by creating or updating and existing RBAC role. For more information about using RBAC to manage role-based controls, see Managing role-based access controls (RBAC) using the Red Hat Developer Hub Web UI.
+
+* If RBAC is enabled, you have a role with the following permissions: policy.entity.create, policy.entity.update, policy.entity.read, catalog.entity.read.
+
+1. Go to Administration at the bottom of the sidebar in the Developer Hub.
+
+The RBAC tab is displayed, showing all the created roles in the Developer Hub.
+2. Click Create to create a role.
+3. Enter the user name and description (optional) of role in the given fields and click Next.
+4. In Add users and groups, select the user name, and click Next.
+5. In Add permission policies, select Extensions from the plugins dropdown.
+6. Expand Extensions, select both the Create and Read permissions for the Extensions plugin and click Next.
+7. Click Create to create the role.
+![Creating an RBAC role with Extensions permissions]
+
+After you refresh the RHDH application, when you select a plugin, the Actions drop-down is active.
+When you click the Actions drop-down, you can edit the plugin configuration, and enable or disable the plugin.
+
+* Configure RBAC for Extensions by using the RBAC CSV file
+* Extensions permissions
+
+##### Configure persistent storage for plugin installations
+
+To retain plugins installed through the Extensions UI across application restarts, configure persistent storage for the dynamic plugin cache. A persistent volume claim (PVC) stores the Extensions configuration file.
+
+
+[IMPORTANT]
+----
+Installing plugins through Extensions is supported only in development environments. The Extensions interface prevents plugin installations in production environments.
+----
+
+For more information about the dynamic plugins cache, see Using the dynamic plugins cache.
+
+* You have created a persistent volume claim (PVC) for the dynamic plugins cache with the name dynamic-plugins-root.
+* You have installed Red Hat Developer Hub using the Helm chart or the Operator.
+* You have installed the OpenShift CLI (oc).
+
+1. Create the extensions configuration file and save it as dynamic-plugins.extensions.yaml. For example:
+
+```yaml
+includes:
+  - dynamic-plugins.default.yaml
+
+plugins:
+  - package: ref://red-hat-developer-hub-backstage-plugin-extensions-backend
+    enabled: true
+    pluginConfig:
+      extensions:
+        installation:
+          enabled: true
+          saveToSingleFile:
+            file: ${RHDH_EXTENSIONS_INSTALL_EXPORT_PATH}
+```
+
+
+The Extensions front-end plugin is enabled by default and provides its page, sidebar item, and translations through the new front-end system. You do not need dynamicPlugins.frontend entries for these features. Set RHDH_EXTENSIONS_INSTALL_EXPORT_PATH to the file path used in the following deployment steps.
+2. Copy the file to your cluster by running the following commands:
+
+```yaml
+oc get pods -n <your_namespace>
+
+oc cp ./dynamic-plugins.extensions.yaml <your_namespace>/<pod_name>:/opt/app-root/src/dynamic-plugins-root/dynamic-plugins.extensions.yaml
+```
+
+3. Update your RHDH application to use this file:
+1. For operator-based installations:
+1. Update your Backstage CR to update the NODE_ENV environment variable  to development, as follows:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+  namespace: rhdh
+spec:
+  application:
+    dynamicPluginsConfigMapName: dynamic-plugins-rhdh
+    extraEnvs:
+      envs:
+        - name: NODE_ENV
+          value: "development"
+        - name: "RHDH_EXTENSIONS_INSTALL_EXPORT_PATH"
+          value: /opt/app-root/src/dynamic-plugins-root/dynamic-plugins.extensions.yaml
+      secrets:
+        - name: secrets-rhdh
+    extraFiles:
+      mountPath: /opt/app-root/src
+    route:
+      enabled: true
+  database:
+    enableLocalDb: true
+```
+
+2. Update your dynamic-plugins-rhdh config map to include your extensions configuration file, as follows:
+
+```yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: dynamic-plugins-rhdh
+  namespace: rhdh
+data:
+ dynamic-plugins.yaml: |
+   includes:
+     - dynamic-plugins.default.yaml
+     - /dynamic-plugins-root/dynamic-plugins.extensions.yaml
+   plugins: []
+```
+
+2. For Helm chart installations:
+1. Upgrade the Helm release to include your extensions configuration file and update the NODE_ENV environment variable  to development:
+
+```yaml
+auth:
+  backend:
+    enabled: true
+openshift:
+  clusterRouterBase: apps.<clusterName>.com
+dynamicPlugins:
+  includes:
+    - dynamic-plugins.default.yaml
+    - /dynamic-plugins-root/dynamic-plugins.extensions.yaml
+extraEnv:
+  - name: NODE_ENV
+    value: development
+  - name: "RHDH_EXTENSIONS_INSTALL_EXPORT_PATH"
+    value: /opt/app-root/src/dynamic-plugins-root/dynamic-plugins.extensions.yaml
+```
+
+2. Click Upgrade
+
+Enable a plugin by using the Extensions UI, restart your RHDH application, and refresh the UI to confirm that you enabled the plugin.
+
+##### View plugins
+
+You can view available plugins for your Red Hat Developer Hub application on the Extensions page.
+
+1. Open your RHDH application and click Administration > Extensions.
+2. Go to the Catalog tab to view a list of available plugins and related information.
+![Extensions Catalog]
+
+##### Search for plugins by name
+
+You can use the search bar in the header to filter the Extensions plugin cards by name. For example, if you type “A” into the search bar, Extensions shows only the plugins that contain the letter “A”.
+
+1. In the header search bar, enter a plugin search string, such as "Dyn".
+![Extensions catalog with a Dynatrace search]
+2. Optional: Refine your search by selecting one of the following filters:
+3. Category
+4. Author
+5. Support type
+
+* The Extensions list updates to display only the plugins that match your search text and selected filters.
+
+##### View installed plugins
+
+Using the Dynamic Plugins Info front-end plugin, you can view plugins that your Red Hat Developer Hub application currently has installed. Red Hat Developer Hub enables the Dynamic Plugins Info plugin by default.
+
+1. Open your Developer Hub application and click Administration > Extensions.
+2. Go to the Installed tab to view a list of installed plugins and related information.
+
+##### Install and configure portal plugins
+
+You can install and configure plugins by using Extensions.
+
+* You have configured RHDH to allow plugins installation from Extensions.
+* You have added a custom Developer Hub application configuration.
+
+1. Navigate to Extensions.
+2. Select a plugin to install.
+3. Click the Install button.
+![Installing a plugin from the Extensions page]
+
+The code editor is displayed that displays the plugin default configuration.
+4. Update the plugin configuration, if necessary.
+![Plugin configuration code editor]
+5. Click Install
+6. To view the plugins that require a restart, click View plugins in the alert message.
+![Alert showing plugins that require a restart]
+7. Restart your RHDH application.
+
+1. After you restart your RHDH application, navigate to Extensions.
+2. Select the plugin that you have installed.
+3. The Actions button is displayed.
+
+##### Use RHDH Local to test installing plugins by using Extensions
+
+RHDH Local provides a ready-to-use environment for testing the Extensions feature without additional configuration. Extensions is enabled by default, allowing you to install and test plugins directly from the RHDH web interface.
+
+
+[IMPORTANT]
+----
+Red Hat maintains RHDH Local as an open source project, but does not support it or subject it to any service level agreement (SLA). There is no official, or commercial support for RHDH Local. Use RHDH Local at your own risk.
+RHDH Local is NOT a substitute for Red Hat Developer Hub. It's intended use is for development and testing purposes only, not for production use.
+RHDH Local is designed for individual developers to try out various RHDH features, not for use by development teams as there is no out-of-the-box RBAC support.
+----
+
+For information about installing and using RHDH Local to manage plugins through the Extensions UI, see Managing plugins from the UI in the RHDH Local documentation.
+
+##### Enable and disable portal plugins
+
+Use this procedure to enable or disable plugins through the Extensions interface.
+
+* You have configured RHDH to allow plugins installation from Extensions.
+* You have added a custom Developer Hub application configuration.
+
+1. Navigate to Extensions.
+2. Select a plugin to enable or disable.
+3. Click the Enable/Disable slider.
+![Enable and disable slider for a plugin]
+4. To view the plugins that require a restart, click View plugins in the alert message.
+![Alert showing plugins that require a restart]
+5. Restart your RHDH application.
+
+1. After you restart your RHDH application, navigate to Extensions.
+2. Select the plugin that you have installed.
+3. Verify that the system updated the Enable/Disable slider.
+
+##### Disable the Extensions UI
+
+The Extensions feature is available by default. To remove the Extensions interface (Marketplace) from your instance, you must disable the relevant plugins.
+
+* Edit your dynamic-plugins.yaml with the following content.
+
+```yaml
+plugins:
+  - package: ref://red-hat-developer-hub-backstage-plugin-extensions
+    enabled: false
+  - package: ref://red-hat-developer-hub-backstage-plugin-catalog-backend-module-extensions
+    enabled: false
+  - package: ref://red-hat-developer-hub-backstage-plugin-extensions-backend
+    enabled: false
+```
+
+
+[NOTE]
+----
+Disabling these plugins removes the Catalog and Installed tabs. You can still view a basic list of installed plugins by selecting Administration > Extensions.
+----
+
+### Configure extension-based front-end plugins
+
+#### Extension-based front-end plugins
+
+In Red Hat Developer Hub 2.1, installed front-end plugins contribute pages, navigation, icons, and APIs through extension blueprints. The application discovers these extensions automatically.
+
+Plugin developers define extension blueprints in the plugin&#8217;s createFrontendPlugin extensions. Administrators use app.extensions in app-config.yaml only to disable, reorder, or customize them. For configuration mappings, see Configuration key mapping from old to new front-end system.
+
+#### Front-end plugin wiring for extension-based customization
+
+Front-end plugin wiring in Red Hat Developer Hub 2.1 uses extension blueprints so that you can control how dynamic plugins contribute pages, UI components, icons, and APIs to the application.
+
+Plugins declare their extensions through a default-exported NFS feature at a package entry point by using typed blueprints, such as PageBlueprint, EntityCardBlueprint, and IconBundleBlueprint. A plugin generated by the 2.1 CLI uses the package root; an existing migrated plugin can use ./alpha. The Developer Hub application discovers and loads these extensions by default. Use the app.extensions section of your app-config.yaml file only to disable, reorder, or customize them.
+
+#### Requirements and workflows for front-end plugin wiring
+
+##### Requirements and workflows for front-end plugin wiring
+
+Understand why front-end plugin wiring is required and the consequences of skipping it. Front-end wiring ensures dynamic plugins integrate correctly with the Red Hat Developer Hub navigation, entity pages, and component framework.
+
+##### Extension declarations that enable dynamic plugin discovery
+
+Each dynamic front-end plugin must declare its UI contributions through extension blueprints so that Developer Hub can discover, connect, and render them at runtime.
+
+Extension blueprints enable plugins to:
+
+* Add new pages and routes by using PageBlueprint
+* Inject custom components into entity pages by using EntityCardBlueprint or EntityContentBlueprint
+* Register application-wide icons by using IconBundleBlueprint
+* Add navigation items automatically by using PageBlueprint (sidebar entries are inferred from page extensions)
+* Provide or replace utility APIs by using ApiBlueprint
+
+Each plugin exposes its extensions through a default-exported NFS feature. The package entry point can be the root or a subpath such as ./alpha. The application loads those extensions by default. Use the app.extensions section of your app-config.yaml file only to disable, reorder, or customize them.
+
+##### Front-end extension loading in Red Hat Developer Hub 2.1
+
+In Red Hat Developer Hub 2.1, the application discovers and loads extensions from an installed front-end plugin by default. You do not need to add dynamicPlugins.frontend wiring for routes, mount points, or APIs.
+
+If a custom front-end plugin does not appear, check these conditions:
+
+Plugin installation:: Verify that you have installed and enabled the plugin package.
+Migration:: Verify that a package entry point default-exports a new front-end system feature. A plugin generated by the 2.1 CLI uses the package root; an existing migrated plugin can use ./alpha. A plugin that uses only the old front-end system does not load in Red Hat Developer Hub 2.1.
+Extension overrides:: Check app.extensions for an entry that disables or changes the expected extension.
+
+
+[TIP]
+----
+Check the backend logs for a missing-manifest error. If the application loads the plugin remotely but does not display its feature, check the browser developer console for a skipped FrontendFeature export. For migration steps, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+#### Dynamic front-end plugins for controlled UI extensibility
+
+Installed dynamic front-end plugins contribute extension blueprints to your Developer Hub application.
+
+Each plugin exports its UI contributions from an NFS package entry point. A plugin generated by the 2.1 CLI uses the package root; an existing migrated plugin can use ./alpha. The application loads these extensions by default. Use the app.extensions section of your app-config.yaml file only to disable, reorder, or customize them.
+
+
+
+##### Operator configuration for extensions
+
+Plugins declare their extension defaults in code. Extensions from an installed plugin are auto-discovered and loaded by default. As an operator, you use the app.extensions section in your app-config.yaml file to disable, reorder, or override extension configuration:
+
+
+```yaml
+app:
+  extensions:
+    - entity-card:my-plugin/my-component:
+        config:
+          filter: kind:Component
+    - entity-card:my-plugin/unused-component: false
+```
+
+
+#### Display the front-end plugin
+
+To gather user feedback directly within Red Hat Developer Hub, install and display the Entity Feedback plugin in the Red Hat Developer Hub UI.
+
+After you install the Entity Feedback plugin, the Feedback entity tab and a ratings card appear in the Red Hat Developer Hub UI by default. The ratings card is added to the Overview tab and shows like and dislike buttons, and the Feedback tab loads the feedback response table directly. To show a starred rating instead of like and dislike buttons, set variant: starred under the app.extensions section. For more information, see the extensions configuration in the plugin README.
+
+
+[IMPORTANT]
+----
+Old front-end system (OFS) configuration examples do not apply to Red Hat Developer Hub 2.1, and direct replacements might not exist for every option. In Red Hat Developer Hub 2.1, the new front-end system removes the previous dynamicPlugins.frontend configuration. The plugin provides the Feedback entity tab and feedback cards through extension blueprints, so you do not wire them manually.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+1. Add the Entity Feedback plugin package to the plugins section of your dynamic-plugins.yaml file:
+dynamic-plugins.yaml file fragment
+
+```yaml
+- package: oci://quay.io/_<user_name>_/_<entity_feedback_plugin>_:0.5.0
+  disabled: false
+```
+
+
+where:
+<user_name>:: Specifies your Quay.io username or organization.
+2. To complete installing the Entity Feedback plugin, you must redeploy your Red Hat Developer Hub instance.
+3. Optional: If you need to disable, reorder, or override the default extension configuration, use the app.extensions section of your app-config.yaml file. For example, to change the Feedback tab title:
+
+```yaml
+app:
+  extensions:
+    - entity-content:entity-feedback:
+        config:
+          title: Feedbacks
+```
+
+
+For more information about extension blueprints and the app.extensions section, see Dynamic front-end plugins for application use.
+
+When your new instance of Red Hat Developer Hub has started, you can check that your plugins install and enable by visiting the Administration > Extensions screen and searching for “entity” on the Installed tab.
+
+![Custom extensions in the Extensions page]
+
+When you click Catalog, you should see the new Feedback tab, and the ratings card with like and dislike buttons displayed on the Overview tab, as follows:
+
+![Entity view showing the Feedback tab and the like and dislike ratings card]
+
+Selecting a dislike rating prompts the user to offer feedback, as follows:
+
+![Feedback overlay dialog prompting for user feedback]
+
+
+[NOTE]
+----
+The system does not save user feedback if you log in as the Guest user.
+----
+
+### Route bindings and former mount points for component integration
+
+#### Route bindings and former mount points for component integration
+
+In Red Hat Developer Hub 2.1, installed front-end plugins resolve most route bindings automatically. Administrators can override a route binding with app.routes.bindings in app-config.yaml.
+
+The old front-end system (OFS) also used dynamicPlugins.frontend mount-point wiring. That configuration does not apply to Red Hat Developer Hub 2.1. For configuration changes, see Configuration key mapping from old to new front-end system. If you develop plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+
+#### Override route bindings to existing plugins
+
+In Red Hat Developer Hub 2.1, installed front-end plugins resolve most route bindings through the extension tree. Use app.routes.bindings in your app-config.yaml file only when you need to override a default binding.
+
+For example, to bind the Catalog&#8217;s TechDocs route to the TechDocs root route, add the following configuration:
+
+
+```yaml
+app:
+  routes:
+    bindings:
+      catalog.viewTechDoc: techdocs.docRoot
+```
+
+
+The dynamicPlugins.frontend routeBindings configuration from the old front-end system does not apply to Red Hat Developer Hub 2.1. For other configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+
+#### Old front-end system: mount points to attach custom UI components
+
+##### Old front-end system: mount points to attach custom UI components
+
+In the old front-end system (OFS), YAML wiring attached custom UI components to application pages. The dynamicPlugins.frontend configuration does not apply to Red Hat Developer Hub 2.1.
+
+The new front-end system discovers extensions from installed plugins. Administrators configure only extensions that need overrides, while plugin developers define blueprints in code. For details, see Configuration key mapping from old to new front-end system and Migrate custom plugins to ensure compatibility after upgrade.
+
+##### Old front-end system: entity page mount points
+
+In the old front-end system, mount-point configuration added cards, tabs, and menu items to catalog entity pages.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+##### Old front-end system: application headers
+
+In the old front-end system, administrators could customize the application header through app-config.yaml. The configuration could mount header components from a dynamic plugin.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+##### Old front-end system: application listeners
+
+In the old front-end system, application listeners used the application/listener mount point. This configuration let dynamic plugins respond to application events.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+##### Old front-end system: application providers
+
+In the old front-end system, the application/provider mount point added context providers from dynamic plugins. These providers made shared context available to application components.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+#### Old front-end system: catalog entity tabs
+
+In the old front-end system, the entityTabs configuration added or changed catalog entity tabs.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+#### Old front-end system: dynamic plugin themes
+
+In the old front-end system, the themes configuration loaded custom theme providers from dynamic plugins.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+### Old front-end system: specialized front-end extensions for APIs and features
+
+#### Old front-end system: specialized front-end extensions for APIs and features
+
+In the old front-end system (OFS), YAML wiring configured specialized front-end features. The dynamicPlugins.frontend configuration does not apply to Red Hat Developer Hub 2.1.
+
+The new front-end system discovers extensions from installed plugins. Administrators configure only extensions that need overrides, while plugin developers define blueprints in code. For details, see Configuration key mapping from old to new front-end system and Migrate custom plugins to ensure compatibility after upgrade.
+
+#### Old front-end system: custom sign-in pages for authentication
+
+In the old front-end system, SignInPage controlled the authentication flow. Administrators could replace the default page through dynamicPlugins.frontend configuration.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+#### Old front-end system: custom Scaffolder field extensions
+
+In the old front-end system, scaffolderFieldExtensions added custom form fields to the Scaffolder wizard. Plugin authors could provide these fields for software templates.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+#### Old front-end system: additional utility APIs
+
+In the old front-end system, createApp received plugin objects exported by createPlugin. It registered the plugin&#8217;s API factories for use in the front-end application.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+#### Old front-end system: custom authentication provider settings
+
+In the old front-end system, dynamic plugins could add authentication provider settings to the user settings page. The Authentication Providers tab displayed the configured providers.
+
+
+[IMPORTANT]
+----
+The dynamicPlugins.frontend configuration from the old front-end system (OFS) does not apply to Red Hat Developer Hub 2.1. This page describes the former capability; it does not provide a 2.1 procedure for this customization.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+#### Old front-end system: custom TechDocs add-ons
+
+In Red Hat Developer Hub 2.1, the new front-end system wires TechDocs add-ons through extension blueprints instead of the legacy dynamicPlugins.frontend.<plugin>.techdocsAddons configuration.
+
+A plugin creator registers each add-on in code by using AddonBlueprint from @backstage/plugin-techdocs-react/alpha. The blueprint produces an extension ID in the format addon:techdocs/<add-on_name>, which is the identifier that you reference from application configuration.
+
+For example, the contributed TechDocs add-on package registers the following extension IDs:
+
+* addon:techdocs/expandable-navigation
+* addon:techdocs/report-issue
+* addon:techdocs/text-size
+* addon:techdocs/light-box
+
+TechDocs add-ons are auto-discovered and enabled by default. To disable an add-on, or to override its configuration, reference its extension ID in the app.extensions section of your app-config.yaml file. For example:
+
+
+```yaml
+app:
+  extensions:
+    - addon:techdocs/example: false # Disable the add-on by its extension ID
+```
+
+
+For information about creating a custom add-on, see Create a TechDocs add-on.
+
+### Filter plugins by support badges
+
+#### Filter plugins by support badges
+
+Filter available plugins by support level and maturity badges to identify production-ready components. Support badges classify plugins by support tier and development maturity to help you assess production readiness.
+
+#### Filter plugins by support and maturity
+
+The plugin marketplace uses badges and indicators to display plugin status, support level, and maturity to help you make informed decisions when selecting plugins.
+
+
+[IMPORTANT]
+----
+Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+
+[IMPORTANT]
+----
+These features are for Technology Preview only. Technology Preview features are not supported with Red Hat production service level agreements (SLAs), might not be functionally complete, and Red Hat does not recommend using them for production. These features provide early access to upcoming product features, enabling customers to test functionality and provide feedback during the development process.
+For more information on Red Hat Technology Preview features, see Technology Preview Features Scope.
+----
+
+The marketplace employs the following badges and tags to offer quick visual cues:
+
+* Generally Available (GA)
+* Community Plugin
+* Tech Preview
+* Dev Preview
+* Custom Plugin
+
+[NOTE]
+----
+Hovering your mouse cursor over any badge or tag (such as GA or Tech Preview) on either the plugin list or details page displays a helper text explanation clarifying its meaning and implications. Hovering over tags such as Technology Preview, or Developer Preview will display a helper text explanation clarifying its meaning and indicating if it is in a technical preview phase or a development preview phase.
+----
+
+The plugin details pages include the following fields for additional context: author, tags, category,publisher, and support provider. The update also changes the version text to Backstage compatibility version to offer more precise compatibility information.
+
+The following filter examples are available:
+
+* To view only plugins that are Generally Available (GA), apply the GA filter.
+* To explore plugins currently in Tech Preview, Dev Preview, or Community Plugin status, apply the corresponding filter.
+
+1. Navigate to the main plugin list page within the Red Hat Developer Hub.
+2. On the plugin list page, use the Support type filter to refine your plugin listings based on the plugin support status. You can use this filter to quickly narrow down options to plugins that meet your specific support requirements.
+3. Click the entry of a plugin list page to view its details, which offer an in-depth view of its characteristics.
+

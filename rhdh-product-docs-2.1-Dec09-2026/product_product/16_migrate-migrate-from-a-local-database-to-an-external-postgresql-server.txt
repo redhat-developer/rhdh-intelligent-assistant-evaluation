@@ -1,0 +1,548 @@
+# Migrate
+
+## Migrate from a local database to an external PostgreSQL server
+
+### Migrate from a local database to an external PostgreSQL server
+
+When scaling your Red Hat Developer Hub deployment for production use, migrate from the default local database to an external PostgreSQL server to improve reliability, performance, and long-term maintainability of your data infrastructure.
+
+By default, the Red Hat Developer Hub Operator and Helm chart create a local PostgreSQL instance for storing catalog data, user sessions, and plugin state. While this local database is suitable for evaluation and development, production environments require an external PostgreSQL server that supports high availability, automated backups, and independent scaling.
+
+Migrating to an external PostgreSQL server provides the following benefits:
+
+* Reliability — External databases support replication, failover, and disaster recovery, reducing the risk of data loss.
+* Performance — Dedicated database resources prevent resource contention between the application and database layers.
+* Scalability — External databases scale independently, supporting larger catalogs and higher concurrency.
+* Maintainability — Database administrators can manage patching, monitoring, and tuning without affecting the RHDH deployment.
+
+
+[IMPORTANT]
+----
+Configure your database to use the date format of the International Organization for Standardization (ISO) through the DateStyle setting. Other formats are incompatible with the internal tracking of the software catalog, which causes scheduling tasks to fail and prevents your catalog items from refreshing.
+----
+
+### Configure an external PostgreSQL instance using the Operator
+
+Configure an external PostgreSQL instance by using the Red Hat Developer Hub Operator instead of the default local PostgreSQL instance.
+
+* You meet the Sizing requirements for external PostgreSQL deployments.
+* You are using a supported version of PostgreSQL. For more information, see the Product life cycle page.
+* You have the following details:
+* db_host: Denotes your PostgreSQL instance Domain Name System (DNS) or IP address
+* db_port: Denotes your PostgreSQL instance port number, such as 5432
+* username: Denotes the user name to connect to your PostgreSQL instance
+* password: Denotes the password to connect to your PostgreSQL instance
+* You have installed the Red Hat Developer Hub Operator.
+* Optional: You have a CA certificate, Transport Layer Security (TLS) private key, and TLS certificate so that you can secure your database connection by using the TLS protocol. For more information, refer to your PostgreSQL vendor documentation.
+
+
+[NOTE]
+----
+By default, Developer Hub uses a database for each plugin and automatically creates it if none exists. You might need the Create Database privilege in addition to PostgreSQL Database privileges for configuring an external PostgreSQL instance.
+----
+
+1. Optional: Create a certificate secret to configure your PostgreSQL instance with a TLS connection:
+
+```terminal
+$ cat <<EOF | oc -n my-rhdh-project create -f -
+apiVersion: v1
+kind: Secret
+metadata:
+ name: my-rhdh-database-certificates-secrets
+type: Opaque
+stringData:
+ postgres-ca.pem: |-
+  -----BEGIN CERTIFICATE-----
+  <ca_certificate_key>
+ postgres-key.key: |-
+  -----BEGIN CERTIFICATE-----
+  <tls_private_key>
+ postgres-crt.pem: |-
+  -----BEGIN CERTIFICATE-----
+  <tls_certificate_key>
+  # ...
+EOF
+```
+
+
+Where:
+my-rhdh-database-certificates-secrets:: The certificate secret name.
+<ca_certificate_key>:: The CA certificate key.
+<tls_private_key>:: Optional: The TLS private key.
+<tls_certificate_key>:: Optional: The TLS certificate key.
+2. Create a credential secret to connect to the PostgreSQL instance:
+
+```terminal
+$ cat <<EOF | oc -n my-rhdh-project create -f -
+apiVersion: v1
+kind: Secret
+metadata:
+ name: my-rhdh-database-secrets
+type: Opaque
+stringData:
+ POSTGRES_PASSWORD: <password>
+ POSTGRES_PORT: "<db_port>"
+ POSTGRES_USER: <username>
+ POSTGRES_HOST: <db_host>
+ PGSSLMODE: <ssl_mode>
+ NODE_EXTRA_CA_CERTS: <abs_path_to_pem_file>
+EOF
+```
+
+
+Where:
+my-rhdh-database-secrets:: The credential secret name.
+<password>:: The password to connect to your PostgreSQL instance.
+<db_port>:: Your PostgreSQL instance port number, such as 5432.
+<username>:: The user name to connect to your PostgreSQL instance.
+<db_host>:: Your PostgreSQL instance DNS or IP address.
+<ssl_mode>:: Optional: For TLS connections, the required SSL mode.
+<abs_path_to_pem_file>:: Optional: For TLS connections, the absolute path to the Privacy-Enhanced Mail (PEM) file, for example /opt/app-root/src/postgres-crt.pem.
+3. Create a Kubernetes service that points to your external PostgreSQL database:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-postgresql-service
+spec:
+  type: ExternalName
+  externalName: <your-external-db-host-name>
+  ports:
+    - port: 5432
+      targetPort: 5432
+      protocol: TCP
+```
+
+
+Where:
+external-postgresql-service:: Name of the service to reference in plugin configurations.
+ExternalName:: Service type that creates a CNAME record to the external database host name.
+<your-external-db-host-name>:: FQDN of your external PostgreSQL server, for example, postgres.example.com.
+
+[NOTE]
+----
+If your external database is outside the cluster or uses an IP address instead of a host name, create a service with endpoints:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-postgresql-service
+spec:
+  ports:
+    - port: 5432
+      targetPort: 5432
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: external-postgresql-service
+subsets:
+  - addresses:
+      - ip: <your-external-db-ip>
+    ports:
+      - port: 5432
+        protocol: TCP
+```
+
+Where:
+<your-external-db-ip>:: IP address of your external PostgreSQL server.
+----
+4. Optional: Ensure your external PostgreSQL instance is configured with recommended performance tuning parameters.
+
+Set shared_buffers to approximately 1/4 and effective_cache_size to approximately 1/2 of the allocated database memory.
+For recommended values based on your deployment scale, see Sizing requirements for Red Hat Developer Hub.
+5. Create your Backstage custom resource (CR):
+
+```terminal
+cat <<EOF | oc -n my-rhdh-project create -f -
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: <backstage_instance_name>
+spec:
+  database:
+    enableLocalDb: false
+  application:
+    extraFiles:
+      mountPath: <path>
+      secrets:
+        - name: my-rhdh-database-certificates-secrets
+          key: postgres-crt.pem, postgres-ca.pem, postgres-key.key
+    extraEnvs:
+      secrets:
+        - name: my-rhdh-database-secrets
+        # ...
+```
+
+
+Where:
+spec.database.enableLocalDb:: Set to false to disable creating local PostgreSQL instances.
+<path>:: The mount path for certificate files, for example /opt/app-root/src.
+my-rhdh-database-certificates-secrets:: The certificate secret name, required if you configure a TLS connection.
+key:: The key names as defined in the my-rhdh-database-certificates-secrets Secret.
+my-rhdh-database-secrets:: The credential secret name.
+
+[NOTE]
+----
+The environment variables listed in the Backstage CR work with the Operator default configuration. If you have changed the Operator default configuration, you must reconfigure the Backstage CR accordingly.
+----
+6. Apply the Backstage CR to the namespace where you have deployed the Developer Hub instance.
+
+### Configure an external PostgreSQL instance using the Helm chart
+
+Configure an external PostgreSQL instance by using the Helm chart instead of the default local PostgreSQL instance.
+
+* You meet the Sizing requirements for external PostgreSQL deployments.
+* You are using a supported version of PostgreSQL. For more information, see the Product life cycle page.
+* You have the following details:
+* db_host: Denotes your PostgreSQL instance Domain Name System (DNS) or IP address
+* db_port: Denotes your PostgreSQL instance port number, such as 5432
+* username: Denotes the user name to connect to your PostgreSQL instance
+* password: Denotes the password to connect to your PostgreSQL instance
+* You have installed the RHDH application by using the Helm chart.
+* Optional: You have a CA certificate, Transport Layer Security (TLS) private key, and TLS certificate so that you can secure your database connection by using the TLS protocol. For more information, refer to your PostgreSQL vendor documentation.
+
+
+[NOTE]
+----
+By default, Developer Hub uses a database for each plugin and automatically creates it if none exists. You might need the Create Database privilege in addition to PostgreSQL Database privileges for configuring an external PostgreSQL instance.
+----
+
+1. Optional: Create a certificate secret to configure your PostgreSQL instance with a TLS connection:
+
+```terminal
+$ cat <<EOF | oc -n <your_namespace> create -f -
+apiVersion: v1
+kind: Secret
+metadata:
+ name: my-rhdh-database-certificates-secrets
+type: Opaque
+stringData:
+ postgres-ca.pem: |-
+  -----BEGIN CERTIFICATE-----
+  <ca_certificate_key>
+ postgres-key.key: |-
+  -----BEGIN CERTIFICATE-----
+  <tls_private_key>
+ postgres-crt.pem: |-
+  -----BEGIN CERTIFICATE-----
+  <tls_certificate_key>
+  # ...
+EOF
+```
+
+
+Where:
+my-rhdh-database-certificates-secrets:: The certificate secret name.
+<ca_certificate_key>:: The CA certificate key.
+<tls_private_key>:: Optional: The TLS private key.
+<tls_certificate_key>:: Optional: The TLS certificate key.
+2. Create a credential secret to connect to the PostgreSQL instance:
+
+```terminal
+$ cat <<EOF | oc -n <your_namespace> create -f -
+apiVersion: v1
+kind: Secret
+metadata:
+ name: my-rhdh-database-secrets
+type: Opaque
+stringData:
+ POSTGRES_PASSWORD: <password>
+ POSTGRES_PORT: "<db_port>"
+ POSTGRES_USER: <username>
+ POSTGRES_HOST: <db_host>
+ PGSSLMODE: <ssl_mode>
+ NODE_EXTRA_CA_CERTS: <abs_path_to_pem_file>
+EOF
+```
+
+
+Where:
+my-rhdh-database-secrets:: The credential secret name.
+<password>:: The password to connect to your PostgreSQL instance.
+<db_port>:: Your PostgreSQL instance port number, such as 5432.
+<username>:: The user name to connect to your PostgreSQL instance.
+<db_host>:: Your PostgreSQL instance DNS or IP address.
+<ssl_mode>:: Optional: For TLS connections, the required SSL mode.
+<abs_path_to_pem_file>:: Optional: For TLS connections, the absolute path to the Privacy-Enhanced Mail (PEM) file, for example /opt/app-root/src/postgres-crt.pem.
+3. Create a Kubernetes service that points to your external PostgreSQL database:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-postgresql-service
+spec:
+  type: ExternalName
+  externalName: <your-external-db-host-name>
+  ports:
+    - port: 5432
+      targetPort: 5432
+      protocol: TCP
+```
+
+
+Where:
+external-postgresql-service:: Name of the service to reference in plugin configurations.
+ExternalName:: Service type that creates a CNAME record to the external database host name.
+<your-external-db-host-name>:: FQDN of your external PostgreSQL server, for example, postgres.example.com.
+
+[NOTE]
+----
+If your external database is outside the cluster or uses an IP address instead of a host name, create a service with endpoints:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-postgresql-service
+spec:
+  ports:
+    - port: 5432
+      targetPort: 5432
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: external-postgresql-service
+subsets:
+  - addresses:
+      - ip: <your-external-db-ip>
+    ports:
+      - port: 5432
+        protocol: TCP
+```
+
+Where:
+<your-external-db-ip>:: IP address of your external PostgreSQL server.
+----
+4. Configure your PostgreSQL instance in the Helm configuration file named values.yaml:
+
+```yaml
+# ...
+postgresql:
+  enabled: false
+  auth:
+    existingSecret: my-rhdh-database-secrets
+appConfig:
+  backend:
+    database:
+      connection:
+        host: ${POSTGRES_HOST}
+        port: ${POSTGRES_PORT}
+        user: ${POSTGRES_USER}
+        password: ${POSTGRES_PASSWORD}
+        ssl:
+          rejectUnauthorized: true
+          ca:
+            $file: /opt/app-root/src/postgres-ca.pem
+          key:
+            $file: /opt/app-root/src/postgres-key.key
+          cert:
+            $file: /opt/app-root/src/postgres-crt.pem
+extraEnvFrom:
+  - secretRef:
+      name: my-rhdh-database-secrets
+extraVolumeMounts:
+  - mountPath: /opt/app-root/src/postgres-crt.pem
+    name: postgres-crt
+    subPath: postgres-crt.pem
+  - mountPath: /opt/app-root/src/postgres-ca.pem
+    name: postgres-ca
+    subPath: postgres-ca.pem
+  - mountPath: /opt/app-root/src/postgres-key.key
+    name: postgres-key
+    subPath: postgres-key.key
+extraVolumes:
+  - name: postgres-crt
+    secret:
+      secretName: my-rhdh-database-certificates-secrets
+  # ...
+```
+
+
+Where:
+postgresql.enabled:: Set to false to disable the local PostgreSQL instance creation.
+postgresql.auth.existingSecret:: The credentials secret to inject into Backstage.
+appConfig.backend.database.connection:: The Backstage database connection parameters.
+extraEnvFrom:: The credentials secret to inject as environment variables into Backstage.
+extraVolumeMounts (postgres-crt, postgres-ca, postgres-key):: Optional: Inject TLS certificate, CA certificate, and TLS private key into the Backstage container.
+extraVolumes (postgres-crt):: The certificate secret name, required if you configure TLS.
+5. Optional: Ensure your external PostgreSQL instance is configured with recommended performance tuning parameters.
+
+Set shared_buffers to approximately 1/4 and effective_cache_size to approximately 1/2 of the allocated database memory.
+For recommended values based on your deployment scale, see Sizing requirements for Red Hat Developer Hub.
+6. Apply the configuration changes in your Helm configuration file named values.yaml:
+
+```terminal
+$ helm upgrade -n <your_namespace> <your_deploy_name> openshift-helm-charts/redhat-developer-hub -f values.yaml --version 2.1.0
+```
+
+
+### Migrate local databases to an external PostgreSQL server
+
+Migrate data from a local PostgreSQL server to an external PostgreSQL service by using PostgreSQL utilities such as pg_dump and psql.
+
+
+[NOTE]
+----
+The following procedure uses a database copy script to do a quick migration.
+----
+
+* You have installed the pg_dump and psql utilities on your local machine.
+* For data export, you have the PostgreSQL user privileges to make a full dump of local databases.
+* For data import, you have the PostgreSQL admin privileges to create an external database and populate it with database dumps.
+
+1. Configure port forwarding for the local PostgreSQL database pod by running the following command on a terminal:
+
+```terminal
+$ oc port-forward -n <your_namespace> <pgsql_pod_name> <forward_to_port>:<forward_from_port>
+```
+
+
+Where:
+2. The <pgsql_pod_name> variable denotes the name of a PostgreSQL pod with the format backstage-psql-<deployment_name>-<_index>.
+3. The <forward_to_port> variable denotes the port of your choice to forward PostgreSQL data to.
+4. The <forward_from_port> variable denotes the local PostgreSQL instance port, such as 5432.
+
+```terminal
+$ oc port-forward -n developer-hub backstage-psql-developer-hub-0 15432:5432
+```
+
+5. Make a copy of the following db_copy.sh script and edit the details based on your configuration:
+
+```terminal
+#!/bin/bash
+
+to_host=<db_service_host>
+to_port=5432
+to_user=postgres
+
+from_host=127.0.0.1
+from_port=15432
+from_user=postgres
+
+allDB=("backstage_plugin_app" "backstage_plugin_auth" "backstage_plugin_catalog" "backstage_plugin_permission" "backstage_plugin_scaffolder" "backstage_plugin_search")
+
+for db in ${!allDB[@]};
+do
+  db=${allDB[$db]}
+  echo Copying database: $db
+  PGPASSWORD=$TO_PSW psql -h $to_host -p $to_port -U $to_user -c "create database $db;"
+  pg_dump -h $from_host -p $from_port -U $from_user -d $db | PGPASSWORD=$TO_PSW psql -h $to_host -p $to_port -U $to_user -d $db
+done
+```
+
+
+Where:
+to_host:: The destination hostname, for example <db_instance_name>.rds.amazonaws.com.
+to_port:: The destination port, such as 5432.
+to_user:: The destination server username, for example postgres.
+from_host:: The source hostname, such as 127.0.0.1.
+from_port:: The source port number, such as the <forward_to_port> variable.
+from_user:: The source server username, for example postgres.
+allDB:: Database names to import, in double quotes separated by spaces.
+6. Create a destination database for copying the data:
+
+```terminal
+/bin/bash TO_PSW=<destination_db_password> /path/to/db_copy.sh
+```
+
+
+Replace <destination_db_password> with the password to connect to the destination database.
+
+[NOTE]
+----
+You can stop port forwarding when the copying of the data is complete. For more information about handling large databases and using the compression tools, see the Handling Large Databases section on the PostgreSQL website.
+----
+7. Reconfigure your Backstage custom resource (CR). For more information, see Configure an external PostgreSQL instance using the Operator.
+8. Check that the following code is present at the end of your Backstage CR after reconfiguration:
+
+```yaml
+# ...
+spec:
+  database:
+    enableLocalDb: false
+  application:
+  # ...
+    extraFiles:
+      secrets:
+        - name: my-rhdh-database-certificates-secrets
+          key: postgres-crt.pem
+    extraEnvs:
+      secrets:
+        - name: my-rhdh-database-secrets
+# ...
+```
+
+
+[NOTE]
+----
+Reconfiguring the Backstage CR deletes the corresponding StatefulSet and Pod objects, but does not delete the PersistenceVolumeClaim object. Use the following command to delete the local PersistenceVolumeClaim object:
+
+```terminal
+oc -n developer-hub delete pvc <local_psql_pvc_name>
+```
+
+where, the <local_psql_pvc_name> variable is in the data-<psql_pod_name> format.
+----
+9. Apply the configuration changes.
+
+1. Verify that your RHDH instance is running with the migrated data and does not contain the local PostgreSQL database by running the following command:
+
+```terminal
+oc get pods -n <your_namespace>
+```
+
+2. Check the output for the following details:
+3. The backstage-developer-hub-xxx pod is in running state.
+4. The backstage-psql-developer-hub-0 pod is not available.
+
+You can also verify these details by using the Topology view in the OpenShift Container Platform web console.
+
+### Configure schema-based plugin isolation to simplify single-database provisioning
+
+Configure schema-based plugin isolation to support database users without CREATEDB privileges or to reduce database provisioning overhead. Each RHDH plugin uses its own PostgreSQL schema within a single shared database.
+
+* An external PostgreSQL instance is configured using the Operator or the Helm chart.
+* Your database user has CREATE SCHEMA privileges on the target database, or your database administrator will create the required schemas.
+
+
+[NOTE]
+----
+By default, when pluginDivisionMode is set to schema, RHDH automatically creates the required schemas because the ensureExists configuration defaults to true. The database user must have CREATE SCHEMA privileges on the target database.
+----
+
+1. Add pluginDivisionMode: schema to the backend.database section of your RHDH configuration in the app-config-rhdh ConfigMap:
+
+```yaml
+backend:
+  database:
+    client: pg
+    pluginDivisionMode: schema
+    connection:
+      host: ${POSTGRES_HOST}
+      port: ${POSTGRES_PORT}
+      user: ${POSTGRES_USER}
+      password: ${POSTGRES_PASSWORD}
+```
+
+2. Save the configuration changes.
+3. Restart the Red Hat Developer Hub deployment to apply the new configuration.
+
+### Execute the database copy script
+
+Run the database copy script to migrate data from the local PostgreSQL instance to your external PostgreSQL server.
+
+* TO DO: Break apart existing topic
+
+### Create destination database on the external server
+
+Create destination databases on the external PostgreSQL server to receive the migrated data.
+
+* TO DO: Break apart existing topic
+

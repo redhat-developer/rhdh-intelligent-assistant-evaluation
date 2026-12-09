@@ -1,0 +1,6 @@
+# Migrate
+
+## Migrate
+
+Migrate your Red Hat Developer Hub deployment to a later version, or migrate your data infrastructure to meet production requirements. For example, migrate a RHDH instance from version 1.10 to 2.1, or move from a local database to an external PostgreSQL server.
+

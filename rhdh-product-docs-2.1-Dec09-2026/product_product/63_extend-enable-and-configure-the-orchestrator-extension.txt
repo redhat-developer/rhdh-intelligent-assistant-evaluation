@@ -1,0 +1,982 @@
+# Extend
+
+## Enable and configure the Orchestrator extension
+
+### Enable and configure the Orchestrator extension
+
+Enable the Orchestrator extension to automate infrastructure tasks by using serverless workflows in Red Hat Developer Hub. The Orchestrator integrates the OpenShift Serverless Logic Operator, SonataFlow runtime, and Data Index to deliver workflow orchestration within the developer portal.
+
+### Understand Orchestrator architecture
+
+The Orchestrator architecture is composed of several components, each contributing to the running and management of workflows.
+
+Red Hat Developer Hub (RHDH):: Serves as the primary interface. It contains the following subcomponents:
+Orchestrator frontend plugins:: Provide the interface for users to run and monitor workflows within RHDH.
+Orchestrator backend plugins:: Get workflow data into Developer Hub.
+Notifications plugins:: Inform users about workflow events.
+OpenShift Serverless Logic Operator:: Serves as the workflow engine, and its subcomponents handle running, executing and providing persistence for the workflows. The Red Hat Developer Hub Operator and the Red Hat Developer Hub Helm chart manage the following lifecycle of these subcomponents:
+SonataFlow Runtime/Workflow Application:: Functions as a deployed workflow. Operates as an HTTP server, handling requests for running workflow instances. It is managed as a Kubernetes (K8s) deployment by the Openshift Serverless Logic Operator.
+Data Index Service:: Serves as a repository for workflow definitions, instances, and associated jobs. It exposes a GraphQL API used by the Orchestrator backend plugin to retrieve workflow definitions and instances.
+Job Service:: Orchestrates scheduled tasks for workflows.
+OpenShift Serverless:: Provides serverless capabilities essential for workflow communication. It employs Knative eventing to interface with the Data Index service and uses Knative functions to introduce more complex logic to workflows.
+PostgreSQL Server:: Provides a database solution essential for data persistence within the Orchestrator ecosystem. The system uses PostgreSQL Server for storing both SonataFlow information and Developer Hub data.
+OpenShift AMQ Streams (Strimzi/Kafka):: Provides enhanced reliability of the eventing system. Eventing can work without Kafka by using direct HTTP calls, however, this approach is not reliable.
+
+Optional: The current deployment iteration does not natively integrate or include the AMQ Streams Operator. However, you can add the Operator post-install for enhanced reliability if you require it.
+
+### Getting started with Orchestrator
+
+To start using Orchestrator in RHDH, you must install the required infrastructure components and configure your Backstage custom resource or Helm values file.
+
+* Install the required infrastructure components, such as OpenShift Serverless Operator, and OpenShift Serverless Logic Operator
+* Configure your Backstage custom resource (CR) or Helm values file for Orchestrator
+
+
+[NOTE]
+----
+When using the RHDH Operator, you must first install the required infrastructure components. The Operator then provisions the dependent SonataFlow resources once the Orchestrator plugins are enabled in the Backstage CR.
+When using the RHDH Helm chart, the required infrastructure components are installed automatically using the dedicated redhat-developer-hub-orchestrator-infra Helm chart before enabling the Orchestrator plugins in the main RHDH chart.
+----
+
+### Orchestrator plugin dependencies for Operator installation
+
+When you enable the Orchestrator plugin in your Backstage custom resource (CR), the Operator automatically provisions required dependencies.
+
+* A SonataflowPlatform CR
+* NetworkPolicies that allow traffic between infrastructure resources (Knative, Serverless Logic Operator), monitoring traffic, and intra-namespace traffic
+
+The Orchestrator plugin requires these components to run. For example, to communicate with the SonataFlow platform, the Orchestrator plugin uses the sonataflow-platform-data-index-service, which is created by the SonataFlowPlatform CR.
+
+
+[IMPORTANT]
+----
+The SonataFlowPlatform CR contains Data Index service that requires PostgreSQL database as shown in the following example:
+
+```yaml
+      persistence:
+        postgresql:
+          secretRef:
+            name: backstage-psql-secret-{{backstage-name}}
+            userKey: POSTGRES_USER
+            passwordKey: POSTGRES_PASSWORD
+          serviceRef:
+            name: backstage-psql-{{backstage-name}} # # Namespace where the Backstage CR is created
+            namespace: {{backstage-ns}} # Namespace where the Backstage (CR) is created
+            databaseName: backstage_plugin_orchestrator
+```
+
+----
+
+By default, the Orchestrator plugin dependencies use the following:
+
+* The PostgreSQL database named backstage_plugin_orchestrator created by Backstage
+* A Secret created by Backstage Operator for the PostgreSQL with POSTGRES_USER and POSTGRES_PASSWORD keys as the database credentials in the Backstage CR namespace.
+* A Service created by Backstage Operator for the PostgreSQL database with the name backstage-psql-{{backstage-name}} in the Backstage CR namespace.
+
+
+[NOTE]
+----
+To enable the Backstage Operator to work with the SonataFlow platform, its ServiceAccount must have the appropriate permissions.
+The Operator automatically creates the required Role and RoleBinding resource in profile/rhdh/plugin-rbac directory.
+----
+
+* Dynamic plugins dependency management
+
+### Configure Orchestrator plugins
+
+To use the Orchestrator, enable the Orchestrator plugins for Red Hat Developer Hub that are disabled by default.
+
+Orchestrator-frontend plugin:: 
+backstage-plugin-orchestrator:: Provides the interface for users to run and monitor workflows within RHDH. You can run and track the execution status of processes.
+Orchestrator-backend plugin:: 
+backstage-plugin-orchestrator-backend:: Gets workflow data into Developer Hub making sure RHDH processes critical workflow metadata and runtime status fulfilling your need for visibility.
+Orchestrator-form-widget:: 
+backstage-plugin-orchestrator-form-widgets:: Provides custom widgets for the workflow execution form, allowing you to customize input fields and streamline the process of launching workflows.
+Orchestrator-scaffolder-backend-module:: 
+scaffolder-backend-module-orchestrator:: Provides callable actions from Scaffolder templates, such as orchestrator:workflow:run or orchestrator:workflow:get_params. For more information about action outputs, see .
+
+* You have installed the following operators:
+* OpenShift Serverless
+* OpenShift Serverless Logic (OSL)
+* (Optional) For managing the Orchestrator project, you have an instance of Argo CD or Red Hat OpenShift GitOps in the cluster. It is disabled by default.
+* (Optional) To use Tekton tasks and the build pipeline, you have an instance of Tekton or Red Hat OpenShift Pipelines in the cluster. These features are disabled by default.
+
+1. Locate your Developer Hub configuration and enable the Orchestrator plugins and the supporting notification plugins.
+
+The {{inherit}} attribute in the package field automatically resolves to the default plugin version and configuration for your version of RHDH.
+
+```yaml
+plugins:
+  - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator:{{inherit}}"
+    enabled: true
+  - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-backend:{{inherit}}"
+    enabled: true
+  - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator:{{inherit}}"
+    enabled: true
+  - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets:{{inherit}}"
+    enabled: true
+  - package: ref://backstage-plugin-notifications
+    enabled: true
+  - package: ref://backstage-plugin-signals
+    enabled: true
+  - package: ref://backstage-plugin-notifications-backend
+    enabled: true
+  - package: ref://backstage-plugin-signals-backend
+    enabled: true
+```
+
+
+[NOTE]
+----
+If you need a specific plugin version, replace {{inherit}} with the version tag, for example: oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator:1.3.0.
+----
+2. Optional: Restrict where the Workflows tab appears.
+
+By default, the Workflows tab appears on all entity types. To display it only on specific entities, add the pluginConfig section with filtering conditions.
+
+```yaml
+plugins:
+  - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator:{{inherit}}"
+    enabled: true
+    pluginConfig:
+      dynamicPlugins:
+        frontend:
+          red-hat-developer-hub.backstage-plugin-orchestrator:
+            appIcons:
+              - importName: OrchestratorIcon
+                name: orchestratorIcon
+            dynamicRoutes:
+              - importName: OrchestratorPage
+                menuItem:
+                  icon: orchestratorIcon
+                  text: Orchestrator
+                  textKey: menuItem.orchestrator
+                path: /orchestrator
+            entityTabs:
+              - path: /workflows
+                title: Workflows
+                titleKey: catalog.entityPage.workflows.title
+                mountPoint: entity.page.workflows
+            mountPoints:
+              - mountPoint: entity.page.workflows/cards
+                importName: OrchestratorCatalogTab
+                config:
+                  layout:
+                    gridColumn: 1 / -1
+                  if:
+                    anyOf:
+                      - IsOrchestratorCatalogTabAvailable
+```
+
+
+Where:
+IsOrchestratorCatalogTabAvailable:: A condition function exported by the Orchestrator plugin that checks whether the entity has workflow-related data or annotations.
+layout.gridColumn:: Controls the grid layout positioning. The value 1 / -1 spans the full width of the grid.
+if.anyOf:: Specifies that the tab appears if any of the listed conditions are met. Add conditions like isKind: component to further restrict where the tab appears.
+
+[IMPORTANT]
+----
+Make sure the indentation is correct: if must be at the same level as layout under config, and conditions under anyOf must be indented two more levels. Incorrect indentation can cause the Workflows tab to appear on all entity types, including User and Group entities.
+To restrict the Workflows tab to only Component entities, modify the if condition:
+
+```yaml
+                  if:
+                    allOf:
+                      - IsOrchestratorCatalogTabAvailable
+                      - isKind: component
+```
+
+----
+
+### Configure a catalog entity picker for Orchestrator workflows
+
+To allow users to select a target entity and receive navigation links on the template completion page after running a workflow, configure a scaffolder template with a catalog entity picker and output links for the orchestrator:workflow:run action.
+
+* You have an OpenShift Container Platform cluster with the Orchestrator plugin enabled in Developer Hub.
+* You have enabled the scaffolder-backend-module-orchestrator plugin. For more information, see .
+* You have deployed a serverless workflow and it is available in the Orchestrator.
+* The target catalog entities exist in the Developer Hub catalog.
+
+1. In your scaffolder template, add an EntityPicker parameter field to the parameters section:
+
+```yaml
+spec:
+  parameters:
+    - title: Select target entity
+      properties:
+        targetEntity:
+          title: Target Entity
+          type: string
+          description: Select the catalog entity to associate with this workflow run.
+          ui:field: EntityPicker
+```
+
+
+The EntityPicker field renders a searchable dropdown that lists available catalog entities.
+
+The selected value is returned as a catalog entity reference string (for example, component:default/my-service), which you can pass directly to the target_entity input (for example, ${{ parameters.targetEntity }} or ${{ parameters.target_entity }}).
+
+The picker lists only catalog entities that the user is authorized to view. If a required entity is not listed, verify the user&#8217;s catalog permissions and the entity&#8217;s visibility.
+
+Optionally, use ui:options.catalogFilter to limit which catalog entities users can select:
+
+```yaml
+targetEntity:
+  title: Target Entity
+  type: string
+  description: Select the catalog entity to associate with this workflow run.
+  ui:field: EntityPicker
+  ui:options:
+    catalogFilter:
+      kind: Component
+```
+
+2. In the steps section, pass the selected entity to the target_entity input of the orchestrator:workflow:run action:
+
+```yaml
+  steps:
+    - id: runWorkflow
+      name: Run the workflow
+      action: orchestrator:workflow:run
+      input:
+        workflow_id: <your_workflow_id>
+        target_entity: ${{ parameters.targetEntity }}
+        parameters:
+          name: ${{ parameters.name }}
+```
+
+
+where:
+workflow_id:: Replace <your_workflow_id> with the ID of the serverless workflow to run.
+target_entity:: The action resolves this value from the entity picker selection. Use a catalog entity reference in kind:namespace/name format (for example, component:default/my-service). Other formats can produce incorrect output URLs.
+
+[NOTE]
+----
+If you do not provide the target_entity input, the output links default to using the template's own entity reference.
+----
+3. In the output section, add links that reference the action's output variables:
+
+```yaml
+  output:
+    links:
+      - title: Open workflow run
+        url: ${{ steps.runWorkflow.output.instanceUrl }}
+      - title: Open Workflows tab
+        url: ${{ steps.runWorkflow.output.catalogEntityUrl }}
+      - title: View all workflows
+        url: ${{ steps.runWorkflow.output.orchestratorWorkflowsUrl }}
+```
+
+
+These links appear on the template completion page after the workflow finishes. For more information about the available output variables, see .
+
+1. In Developer Hub, navigate to Create and select your scaffolder template.
+
+[NOTE]
+----
+For an Orchestrator workflow template, the Choose button is disabled when the linked workflow is unavailable. Hover over the Choose button to display a tooltip that explains why you cannot run the workflow.
+----
+2. Use the entity picker to select a target entity and complete the template form.
+3. On the completion page, verify that the output links are displayed and navigate to the correct pages.
+
+### Orchestrator scaffolder action outputs
+
+The orchestrator:workflow:run scaffolder action provides three output variables that you can reference in template output links. After a workflow runs, the template completion page displays links to the workflow run, the catalog entity page, and the Orchestrator workflows list.
+
+The following table describes the output variables:
+
+
+
+The catalogEntityUrl and instanceUrl outputs construct their URLs from a target entity reference. The action resolves the target entity as follows:
+
+1. If the template step specifies the target_entity input parameter, the action uses that entity reference.
+2. If the step does not provide target_entity, the action falls back to the template's own entity reference.
+
+The action parses the entity reference string, for example component:default/my-service, to extract the kind, namespace, and name segments for the URL.
+
+The following scaffolder template excerpt shows how to reference all three output variables as links on the template completion page:
+
+
+```yaml
+spec:
+  steps:
+    - id: runWorkflow
+      name: Run the workflow
+      action: orchestrator:workflow:run
+      input:
+        workflow_id: my-workflow
+        target_entity: ${{ parameters.targetEntity }}
+        parameters:
+          name: ${{ parameters.name }}
+  output:
+    links:
+      - title: Open workflow run
+        url: ${{ steps.runWorkflow.output.instanceUrl }}
+      - title: Open Workflows tab
+        url: ${{ steps.runWorkflow.output.catalogEntityUrl }}
+      - title: View all workflows
+        url: ${{ steps.runWorkflow.output.orchestratorWorkflowsUrl }}
+```
+
+
+For example, if the target entity is component:default/my-service, the workflow ID is greeting, and the instance ID is instance-123, the resolved URLs are:
+
+* orchestratorWorkflowsUrl: /orchestrator/workflows
+* catalogEntityUrl: /catalog/default/component/my-service/workflows
+* instanceUrl: /orchestrator/entity/default/component/my-service/greeting/instance-123
+
+### Navigate the Orchestrator web UI
+
+To locate workflows, review run history, and start execution runs, open Orchestrator from the Administration section of the Developer Hub navigation. Use the Workflows list and the workflow pages to monitor execution metrics and access workflow details.
+
+* You have access to an OpenShift Container Platform deployment where the Orchestrator plugin is enabled.
+* Your account has role-based permissions to view and run target workflows.
+
+1. In the Developer Hub navigation, expand Administration and select Orchestrator.
+
+Orchestrator is located in the Administration section. In earlier releases, it appeared in the main navigation sidebar.
+2. On the Workflows page, review the list of available workflows. The list includes reordered columns, such as the workflow name, Runs (last month), and Success ratio:
+1. Review the Runs (last month) column to see how many times each workflow ran in the last month.
+2. Review the Success ratio column to see the ratio of successful runs to total runs for each workflow.
+
+If no workflows are available, the page displays an empty-state message instead of the list.
+3. Select a workflow to open its page.
+
+To start a run, select Run. If the workflow is unavailable, the Run button is disabled; hover over the Run button to display a tooltip that explains why you cannot run the workflow.
+4. Select a run to open the workflow run details page.
+
+If the workflow has no runs, the runs list displays an empty-state message.
+
+[NOTE]
+----
+The information shown in the Orchestrator UI is subject to your permissions. You can view only the workflows and runs that you are authorized to access.
+----
+
+1. Verify that the workflow run details page opens and displays execution status.
+2. Use the breadcrumbs at the top of the workflow run details page to verify that you can navigate back to the workflow or the workflows list.
+
+### Troubleshoot workflow runs in Orchestrator
+
+To identify execution issues, filter workflow runs, and locate a failed workflow step, review the workflow run details in Orchestrator.
+
+* You have access to an OpenShift Container Platform deployment where the Orchestrator plugin is enabled.
+* Your account has role-based permissions to view target workflows and runs.
+
+1. Open the Orchestrator workflows view and select the workflow that you want to investigate.
+2. In the workflow runs list, review the following columns:
+1. Review the Run by column to identify the user who started each run.
+2. Review the Entity column to identify the catalog entity that is associated with each run.
+3. Use the sidebar filters to narrow the list:
+1. Select a user in the Run by filter to display runs started by that user. The Run by filter is available only to users with the instance admin permission (orchestrator.instanceAdminView).
+2. Select an entity in the Entity filter to display runs that are associated with a specific catalog entity.
+3. Enter a workflow name in the workflow name filter to display matching runs.
+4. Select a run to open its details page.
+5. Review the Run by field in the instance details to confirm the user who started the run.
+6. In the Progress card, review the workflow graph to understand the run status:
+1. Completed steps are shown as completed.
+2. The active step is shown as in progress.
+3. A failed step is shown as failed, along with the completed steps before it.
+
+The workflow graph is read-only. It shows the workflow definition and the latest status reported for the run; it does not start, stop, retry, skip, or otherwise modify workflow steps.
+
+The Results card is a separate card on the same page and shows the workflow output only; it does not contain the workflow graph.
+7. Refresh the run details page to retrieve the latest status when the run is still in progress.
+
+[NOTE]
+----
+The information shown in the Orchestrator UI is subject to your permissions. You can view only workflows and runs that you are authorized to access.
+----
+
+* Verify that the workflow graph identifies the specific step status and details.
+
+### Enable the Orchestrator plugins using the Operator
+
+You can enable the Orchestrator plugins in RHDH by configuring dynamic plugins in your Backstage custom resource (CR).
+
+* You have installed RHDH on OpenShift Container Platform.
+* You have access to edit or create ConfigMaps in the namespace where the Backstage CR is deployed.
+
+1. To enable the Orchestrator plugins with default settings, set disabled: false for the corresponding packages.
+
+The {{inherit}} attribute in the package field automatically resolves to the default plugin version and configuration for your version of RHDH.
+
+```yaml
+- package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator:{{inherit}}"
+  disabled: false
+- package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-backend:{{inherit}}"
+  disabled: false
+  dependencies:
+    - ref: sonataflow
+- package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator:{{inherit}}"
+  disabled: false
+- package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets:{{inherit}}"
+  disabled: false
+```
+
+
+[NOTE]
+----
+If you need a specific plugin version, replace {{inherit}} with the version tag, such as 1.3.0.
+When you use the Operator, the ref: sonataflow field installs the OpenShift Serverless and OpenShift Serverless Logic resources.
+----
+
+The following example shows a complete configuration of the Orchestrator plugin dynamic-plugins config map:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orchestrator-plugin
+data:
+    dynamic-plugins.yaml: |
+      includes:
+        - dynamic-plugins.default.yaml
+      plugins:
+        - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator:{{inherit}}"
+          disabled: false
+        - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-backend:{{inherit}}"
+          disabled: false
+          dependencies:
+            - ref: sonataflow
+        - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator:{{inherit}}"
+          disabled: false
+        - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets:{{inherit}}"
+          disabled: false
+```
+
+2. (Optional) Configure backend authentication to allow Orchestrator components to communicate with the RHDH API.
+
+This step is required only when your workflow definitions include API calls to RHDH plugins, such as the notifications or scaffolding plugins.
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config-rhdh
+data:
+  app-config.yaml: |-
+    backend:
+      auth:
+        externalAccess:
+          - type: static
+            options:
+              token: ${BACKEND_SECRET}
+              subject: orchestrator
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backend-auth-secret
+stringData:
+  # Run the following command to generate a secure random value:
+  # node -p 'require("crypto").randomBytes(24).toString("base64")'
+  BACKEND_SECRET: "<GENERATED_VALUE>"
+```
+
+
+[IMPORTANT]
+----
+Replace <GENERATED_VALUE> with a securely generated random token. Do not use example or placeholder values in production environments.
+----
+3. If you have configured backend authentication in the previous step, update your Backstage CR to reference the secret:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: orchestrator
+spec:
+  application:
+    appConfig:
+      configMaps:
+        - name: app-config-rhdh
+    dynamicPluginsConfigMapName: orchestrator-plugin
+    extraEnvs:
+      secrets:
+        - name: backend-auth-secret
+```
+
+
+* In the RHDH console, confirm that the Orchestrator frontend and backend features are available.
+
+### Install components using the RHDH helper script
+
+You can use the RHDH helper script plugin-infra.sh to quickly install the OpenShift Serverless infrastructure and OpenShift Serverless Logic infrastructure required by the Orchestrator plugin.
+
+
+[WARNING]
+----
+Do not use plugin-infra.sh in production.
+----
+
+1. Download the plugin-infra.sh script as shown in the following example:
+
+```terminal
+$ curl -sSLO https://raw.githubusercontent.com/redhat-developer/rhdh-operator/refs/heads/release-2.1/config/profile/rhdh/plugin-infra/plugin-infra.sh # Specify the Red Hat Developer Hub version in the URL or use main
+```
+
+2. Run the script:
+
+```terminal
+$ ./plugin-infra.sh
+```
+
+
+### Install Orchestrator components manually on OpenShift Container Platform
+
+Use manual installation when you want full control of the setup process and component versions. Manual installation method focuses on setting up the underlying infrastructure.
+
+1. Install the OpenShift Serverless components manually by following the instructions in the Red Hat OpenShift Serverless documentation.
+2. (Optional) If required, deploy a custom PostgreSQL database.
+
+[IMPORTANT]
+----
+Prevent workflow context from being lost when the Pod restarts by configuring workflow persistence.
+You can configure persistence at the namespace level by using the SonataFlowPlatform or SonataFlow custom resources (CR).
+For more information, check the Managing workflow persistence documentation.
+----
+
+### Install Orchestrator software templates
+
+To enable software templates on RHDH, you must install two additional Helm charts.
+
+* You have installed RHDH and the Orchestrator plugin by using the Helm chart.
+* You have installed the redhat-developer-hub-orchestrator-infra chart.
+
+1. Install the orchestrator-software-templates-infra chart.
+2. Install the orchestrator-software-templates chart.
+
+### Configure Orchestrator to connect to existing PostgreSQL infrastructure
+
+Connect the Orchestrator plugins to your existing PostgreSQL database to leverage centralized database management and meet compliance requirements.
+
+By default, when you enable the Orchestrator plugin by using the Operator, the dependencies: - ref: sonataflow field automatically provisions a SonataFlowPlatform custom resource (CR) and creates the required PostgreSQL database resources. The Operator uses specific naming patterns for these resources (such as backstage-psql-{{backstage-name}} for the service and backstage-psql-secret-{{backstage-name}} for the secret).
+
+However, when you use an external PostgreSQL database that the Operator does not manage, these default resources and naming patterns do not exist. You must explicitly configure the SonataFlowPlatform CR to reference your external database resources and remove the automatic dependency provisioning.
+
+* You have installed RHDH by using the Operator.
+* You have configured Developer Hub to use an external PostgreSQL database.
+* You have access to create jobs, secrets, config maps, and custom resources in the namespace where you deploy the Backstage CR.
+
+1. Create the backstage_plugin_orchestrator database on your external PostgreSQL server by applying the following job:
+
+```yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-sonataflow-database-developer-hub
+spec:
+  ttlSecondsAfterFinished: 30
+  activeDeadlineSeconds: 120
+  template:
+    spec:
+      containers:
+        - name: psql
+          image: quay.io/fedora/postgresql-15:latest
+          resources:
+            limits:
+              cpu: "100m"
+              memory: "128Mi"
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          envFrom:
+            - secretRef:
+                name: <SECRET-NAME-WITH-DB-CREDENTIALS>
+          command: [ "sh", "-c" ]
+          args:
+            - |
+              set -e
+              # Check if the backstage_plugin_orchestrator database exists
+              DB_EXISTS=$(PGPASSWORD=${POSTGRES_PASSWORD} psql -h ${POSTGRES_HOST} -p ${POSTGRES_PORT} -U ${POSTGRES_USER} -tAc "SELECT 1 FROM pg_database WHERE datname='backstage_plugin_orchestrator'" postgres)
+              if [ -z "$DB_EXISTS" ]; then
+                # Create the database if it does not exist
+                PGPASSWORD=${POSTGRES_PASSWORD} psql -h ${POSTGRES_HOST} -p ${POSTGRES_PORT} -U ${POSTGRES_USER} -c "CREATE DATABASE backstage_plugin_orchestrator;" postgres
+              fi
+      restartPolicy: Never
+```
+
+2. Create a SonataFlowPlatform CR that references your external PostgreSQL service:
+
+```yaml
+apiVersion: sonataflow.org/v1alpha08
+kind: SonataFlowPlatform
+metadata:
+  name: sonataflow-platform
+spec:
+  monitoring:
+    enabled: true
+  services:
+    dataIndex:
+      enabled: true
+      persistence:
+        postgresql:
+          secretRef:
+            name: <SECRET-NAME-WITH-DB-CREDENTIALS>
+            userKey: POSTGRES_USER
+            passwordKey: POSTGRES_PASSWORD
+          serviceRef:
+            name: <SERVICE-NAME-TO-DB>
+            namespace: <RHDH-NAMESPACE>
+            databaseName: backstage_plugin_orchestrator
+    jobService:
+      enabled: true
+      persistence:
+        postgresql:
+          secretRef:
+            name: <SECRET-NAME-WITH-DB-CREDENTIALS>
+            userKey: POSTGRES_USER
+            passwordKey: POSTGRES_PASSWORD
+          serviceRef:
+            name: <SERVICE-NAME-TO-DB>
+            namespace: <RHDH-NAMESPACE>
+            databaseName: backstage_plugin_orchestrator
+```
+
+
+[IMPORTANT]
+----
+Unlike the default configuration that uses the dependencies: - ref: sonataflow field to automatically provision database resources with specific naming patterns, this configuration explicitly references your external database Service and Secret. The SonataFlowPlatform CR will use these resources to connect to your external database instead of creating new database resources.
+----
+3. Configure the Orchestrator plugins in your dynamic plugins config map to remove the default sonataflow dependency and explicitly reference the SonataFlowPlatform services:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orchestrator-plugin
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      # Orchestrator plugins
+      - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator:{{inherit}}"
+        disabled: false
+      - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-backend:{{inherit}}"
+        disabled: false
+        pluginConfig:
+          orchestrator:
+            dataIndexService:
+              url: http://<SERVICE-NAME-SONATAFLOW-PLATFORM-DATA-INDEX>
+        dependencies: [{}]  # Empty array removes default 'ref: sonataflow' to prevent automatic database provisioning
+      - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator:{{inherit}}"
+        disabled: false
+        pluginConfig:
+          orchestrator:
+            dataIndexService:
+              url: http://<SERVICE-NAME-SONATAFLOW-PLATFORM-DATA-INDEX>
+        dependencies: [{}]  # Empty array removes default 'ref: sonataflow' to prevent automatic database provisioning
+      - package: "oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets:{{inherit}}"
+        disabled: false
+```
+
+4. Update your Backstage CR to reference the orchestrator plugin config map and inject the database credentials secret:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: orchestrator
+spec:
+  application:
+    appConfig:
+      configMaps:
+        - name: app-config-rhdh
+    dynamicPluginsConfigMapName: orchestrator-plugin
+    extraEnvs:
+      secrets:
+        - name: <SECRET-NAME-WITH-DB-CREDENTIALS>
+```
+
+
+1. Verify that the SonataFlowPlatform CR is running:
+
+```terminal
+$ oc get sonataflowplatform sonataflow-platform -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}'
+True
+```
+
+2. In the RHDH console, confirm that the Orchestrator frontend and backend features are available and can connect to your external database.
+
+### Configure Orchestrator to connect to existing PostgreSQL infrastructure using Helm
+
+Connect the Orchestrator plugins to your existing PostgreSQL database when deploying with the Helm chart to leverage centralized database management and meet compliance requirements.
+
+By default, when you enable the Orchestrator plugin by using the Helm chart with orchestrator.enabled=true, the chart automatically provisions a SonataFlowPlatform custom resource (CR) and creates the required PostgreSQL database resources. The chart uses the orchestrator.sonataflowPlatform values to configure these resources.
+
+However, when you use an external PostgreSQL database that the Helm chart does not manage, you must explicitly configure the orchestrator.sonataflowPlatform values to reference your external database resources.
+
+* You have installed RHDH by using the Helm chart.
+* You have configured Developer Hub to use an external PostgreSQL database.
+* You have access to create jobs, secrets, services, and custom resources in the namespace where you deploy RHDH.
+
+1. Create the backstage_plugin_orchestrator database on your external PostgreSQL server by applying the following job:
+
+```yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-sonataflow-database-developer-hub
+spec:
+  ttlSecondsAfterFinished: 30
+  activeDeadlineSeconds: 120
+  template:
+    spec:
+      containers:
+        - name: psql
+          image: quay.io/fedora/postgresql-15:latest
+          resources:
+            limits:
+              cpu: "100m"
+              memory: "128Mi"
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          envFrom:
+            - secretRef:
+                name: <SECRET-NAME-WITH-DB-CREDENTIALS>
+          command: [ "sh", "-c" ]
+          args:
+            - |
+              set -e
+              # Check if the backstage_plugin_orchestrator database exists
+              DB_EXISTS=$(PGPASSWORD=${POSTGRES_PASSWORD} psql -h ${POSTGRES_HOST} -p ${POSTGRES_PORT} -U ${POSTGRES_USER} -tAc "SELECT 1 FROM pg_database WHERE datname='backstage_plugin_orchestrator'" postgres)
+              if [ -z "$DB_EXISTS" ]; then
+                # Create the database if it does not exist
+                PGPASSWORD=${POSTGRES_PASSWORD} psql -h ${POSTGRES_HOST} -p ${POSTGRES_PORT} -U ${POSTGRES_USER} -c "CREATE DATABASE backstage_plugin_orchestrator;" postgres
+              fi
+      restartPolicy: Never
+```
+
+2. Configure your external PostgreSQL database for Orchestrator in your Helm configuration file values.yaml:
+
+```yaml
+orchestrator:
+  enabled: true
+  sonataflowPlatform:
+    externalDBsecretRef: <SECRET-NAME-WITH-DB-CREDENTIALS>
+    externalDBName: backstage_plugin_orchestrator
+    externalDBHost: <SERVICE-NAME-TO-DB>
+    externalDBPort: "5432"
+```
+
+
+Where:
+orchestrator.enabled:: Set to true to enable the Orchestrator plugin.
+orchestrator.sonataflowPlatform.externalDBsecretRef:: The secret name containing database credentials with POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST, and POSTGRES_PORT keys.
+orchestrator.sonataflowPlatform.externalDBName:: The database name for Orchestrator data (must be backstage_plugin_orchestrator).
+orchestrator.sonataflowPlatform.externalDBHost:: The Kubernetes Service name pointing to your external database.
+orchestrator.sonataflowPlatform.externalDBPort:: The PostgreSQL port (typically 5432).
+
+[IMPORTANT]
+----
+Unlike the default configuration where the Helm chart automatically provisions database resources, this configuration explicitly references your external database Service and Secret. The SonataFlowPlatform CR will use these resources to connect to your external database instead of creating new database resources.
+----
+3. Apply the configuration changes in your Helm configuration file values.yaml:
+
+```terminal
+$ helm upgrade -n <your_namespace> <your_deploy_name> openshift-helm-charts/redhat-developer-hub -f values.yaml --version 2.1.0
+```
+
+
+1. Verify that the SonataFlowPlatform CR is running:
+
+```terminal
+$ oc get sonataflowplatform sonataflow-platform -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}'
+True
+```
+
+2. In the RHDH console, confirm that the Orchestrator frontend and backend features are available and can connect to your external database.
+
+### Compatibility guide for Orchestrator
+
+To verify that your serverless workflows run reliably, use the validated Orchestrator plugin and infrastructure versions listed in the following table.
+
+
+[IMPORTANT]
+----
+Red Hat does not support or guarantee Orchestrator plugin functionality with unvalidated infrastructure versions. Use only the specific versions of OpenShift Serverless Logic (OSL) and other components listed in the following table.
+----
+
+The following table lists compatible Orchestrator and infrastructure versions:
+
+
+
+
+[NOTE]
+----
+The Orchestrator plugin supports the same OpenShift Container Platform versions as RHDH. See the Life Cycle page.
+----
+
+### Workflow review pages for your approval requirements
+
+You can replace the default Orchestrator review page with a custom component to meet organizational standards, show warnings, require acknowledgment before run, or integrate with design systems in Red Hat Developer Hub.
+
+Custom review pages are optional. If you do not implement a custom review component, the Orchestrator continues to use the default review page without any impact on functionality.
+
+Use a custom review page when you need to perform the following actions:
+
+* Display workflow data in a specific layout that matches your organization's documentation or approval standards.
+* Apply client-side checks or show warnings before the workflow runs.
+* Include additional context, such as help text or links to documentation, for reviewers.
+* Integrate with custom UI component libraries or design systems.
+
+Custom review pages are compatible with existing workflows. The same workflow definitions, schemas, and data structures work with both default and custom review pages. You can switch between review page types without modifying your workflow configurations.
+
+### Build custom review pages for workflows
+
+To build a custom review page that displays workflow data in a specific layout, or integrates with a design system, you must implement the getReviewComponent() method in the form API.
+
+* You have configured the Orchestrator plugins in your Developer Hub instance.
+* You have a plugin or module that implements the OrchestratorFormApi interface from the orchestrator-form-api package.
+* You are familiar with React component development and TypeScript.
+
+1. In your plugin that implements OrchestratorFormApi, import the required types:
+
+```typescript
+import type {
+  OrchestratorFormApi,
+  ReviewComponentProps,
+} from '@red-hat-developer-hub/backstage-plugin-orchestrator-form-api';
+```
+
+2. Import the helper utilities from the orchestrator-form-react package:
+
+```typescript
+import {
+  generateReviewTableData,
+  schemaHasUiHiddenFields,
+  ReviewHiddenParametersAlert,
+  NestedReviewTable,
+} from '@red-hat-developer-hub/backstage-plugin-orchestrator-form-react';
+```
+
+
+These utilities handle hidden fields, password masking, and nested data structures in your custom review page.
+3. Create your custom review page component:
+
+```typescript
+import React from 'react';
+import { Button, Box, Typography } from '@mui/material';
+
+export const CustomReviewPage = (props: ReviewComponentProps) => {
+  const { busy, schema, data, handleBack, handleExecute } = props;
+  const [showHiddenFields, setShowHiddenFields] = React.useState(false);
+
+  const reviewData = React.useMemo(
+    () => generateReviewTableData(schema, data, {
+      includeHiddenFields: showHiddenFields
+    }),
+    [schema, data, showHiddenFields]
+  );
+
+  const hasHiddenFields = schemaHasUiHiddenFields(schema);
+
+  return (
+    <Box>
+      <Typography variant="h5">Review Your Workflow Data</Typography>
+
+      {hasHiddenFields && (
+        <ReviewHiddenParametersAlert
+          showHiddenFields={showHiddenFields}
+          onShowHiddenFieldsChange={setShowHiddenFields}
+        />
+      )}
+
+      <NestedReviewTable data={reviewData} />
+
+      <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
+        <Button onClick={handleBack} disabled={busy}>
+          Back
+        </Button>
+        <Button
+          variant="contained"
+          onClick={handleExecute}
+          disabled={busy}
+        >
+          Execute Workflow
+        </Button>
+      </Box>
+    </Box>
+  );
+};
+```
+
+4. Add the getReviewComponent() method to your OrchestratorFormApi implementation:
+
+```typescript
+export class MyFormApi implements OrchestratorFormApi {
+  getReviewComponent() {
+    return CustomReviewPage;
+  }
+
+  // ... other OrchestratorFormApi methods
+}
+```
+
+5. Register your custom form API with the Orchestrator plugin according to your plugin's extension mechanism.
+
+1. Open the Orchestrator plugin in the Developer Hub web interface.
+2. Select a workflow and complete the workflow form.
+3. Proceed to the review step.
+4. Confirm that your custom review page displays with the correct layout and styling.
+5. Click Back and confirm that the workflow form is populated.
+6. Click Execute Workflow and verify that the workflow runs successfully.
+
+To revert to the default Orchestrator review page, return undefined from the getReviewComponent() method:
+
+
+```typescript
+export class MyFormApi implements OrchestratorFormApi {
+  getReviewComponent() {
+    return undefined; // Uses default review page
+  }
+}
+```
+
+
+### Custom review page API reference
+
+The custom review page API provides the ReviewComponentProps interface, helper utilities for data processing, and UI components to implement custom review pages for Red Hat Developer Hub Orchestrator workflows.
+
+#### ReviewComponentProps interface
+
+Your custom review component receives the following properties through the ReviewComponentProps interface:
+
+
+
+#### Helper utilities
+
+The orchestrator-form-react package exports the following utilities to help you build custom review pages that handle data correctly:
+
+
+
+#### Helper components
+
+The orchestrator-form-react package exports the following React components for use in custom review pages:
+
+
+
+#### OrchestratorFormApi method
+
+To provide a custom review page, implement the following method in your OrchestratorFormApi implementation:
+
+
+
+# Troubleshoot
+

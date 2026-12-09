@@ -1,0 +1,966 @@
+# Migrate
+
+## Migrate from RHDH 1.10 to 2.1
+
+### Migrate from RHDH 1.x to 2.1
+
+Migrate a Red Hat Developer Hub instance from version 1.x to version 2.1. Version 2.1 introduces breaking changes to Helm charts, custom plugins, RBAC policies, AI assistant settings, container images, and plugin distribution, grouped into a phased migration workflow.
+
+### Assess the impact of breaking changes before migrating
+
+When you are planning an upgrade from Red Hat Developer Hub 1.10 to 2.1, you want to understand every breaking change and its impact on your deployment, so that you can scope the work and avoid unexpected failures during migration.
+
+This phase helps you review the breaking changes, inventory your current configuration, and complete a pre-upgrade checklist to prepare for the migration.
+
+#### Migrating from RHDH 1.10 to 2.1
+
+RHDH 2.1 introduces breaking changes to Helm charts, custom plugins, RBAC policies, AI assistant settings, container images, and plugin distribution. Some changes result in errors and others are ignored. Review the changes that apply to your deployment.
+
+##### Breaking changes quick reference
+
+The following table summarizes the breaking changes in RHDH 2.1 and links to the procedure that resolves each one. Use it to scope the work and confirm that you have addressed every change that applies to your deployment.
+
+
+
+#### Pre-upgrade checklist
+
+Before migrating to Red Hat Developer Hub 2.1, audit your current deployment to identify what needs to be updated.
+
+
+
+### Prepare custom plugins for the New Frontend System
+
+Custom plugins built on the Old Frontend System (OFS) need New Frontend System (NFS) support added before the platform upgrade, so that you can deploy them on 2.1 without rework. Instead of rewriting plugins, you add the NFS entry point and extensions alongside your existing code.
+
+This phase helps you understand the NFS changes, update your custom plugins to support the NFS, and test the updated plugins before the platform upgrade.
+
+#### New Frontend System changes in RHDH 2.1
+
+Red Hat Developer Hub 2.1 removes the Old Frontend System (OFS); all plugins must use the New Frontend System (NFS). Supported plugins work with both systems. Custom OFS plugins fail to load after the upgrade until you add NFS support. Customized dynamicPlugins.frontend config must also move to app.*.
+
+* For more information about adding NFS support to your custom plugins, see Migrate custom plugins to the New Frontend System.
+* For the key-by-key mapping from dynamicPlugins.frontend configuration to the NFS app.* model, see Old Frontend System to New Frontend System configuration key mapping.
+* For broader guidance on the extension-based front-end system, see Migrate to the front-end system to use blueprint-based dynamic routing.
+
+#### Migrate custom plugins to the New Frontend System
+
+Custom plugins built with Old Frontend System (OFS) APIs must support the New Frontend System (NFS) before you deploy them on Red Hat Developer Hub 2.1. You do not rewrite the plugins: you add an NFS entry point and extensions alongside your existing code, move YAML wiring into them, and re-export the plugin.
+
+In the OFS, a plugin used createPlugin with extension helpers in src/index.ts, and you declared its UI placement in dynamicPlugins.frontend YAML. In the NFS, the plugin declares its own extensions by using blueprints in a src/alpha.tsx entry point, and operators only enable, disable, or override them through app.* configuration. The following table summarizes the main changes:
+
+
+
+
+[IMPORTANT]
+----
+Some blueprint parameters were renamed in recent releases. For example, PageBlueprint now uses path instead of defaultPath, and EntityContentBlueprint uses path, title, and group instead of defaultPath, defaultTitle, and defaultGroup. Check the current blueprint parameters when you write your extensions.
+----
+
+* You have access to the source code of your custom plugins.
+* You have an NFS-enabled Red Hat Developer Hub instance for testing. Testing only against an OFS instance does not verify that the NFS entry point works.
+
+1. Add an NFS entry point to each custom plugin:
+1. Create a src/alpha.tsx file that defines the plugin with createFrontendPlugin and the NFS extension blueprints, such as PageBlueprint, EntityCardBlueprint, EntityContentBlueprint, and ApiBlueprint.
+2. Export the ./alpha entry point from package.json.
+3. Keep the entry point lightweight by loading page and card UI with import() instead of static imports.
+
+You can keep the existing PluginRoot export so the plugin continues to work with OFS during the transition.
+
+For example, an OFS plugin that defines a routable page as follows:
+
+```typescript
+// src/plugin.ts (Old Frontend System)
+export const myPlugin = createPlugin({
+  id: 'my-plugin',
+  routes: { root: rootRouteRef },
+});
+
+export const MyPage = myPlugin.provide(
+  createRoutableExtension({
+    name: 'MyPage',
+    component: () => import('./components/MyPage').then(m => m.MyPage),
+    mountPoint: rootRouteRef,
+  }),
+);
+```
+
+
+becomes a PageBlueprint extension in the NFS entry point:
+
+```tsx
+// src/alpha.tsx (New Frontend System)
+import { createFrontendPlugin, PageBlueprint } from '@backstage/frontend-plugin-api';
+
+const myPage = PageBlueprint.make({
+  params: {
+    path: '/my-plugin',
+    routeRef: rootRouteRef,
+    title: 'My Plugin',
+    loader: () => import('./components/MyPage').then(m => <m.MyPage />),
+  },
+});
+
+export default createFrontendPlugin({
+  pluginId: 'my-plugin',
+  extensions: [myPage],
+  routes: { root: rootRouteRef },
+});
+```
+
+
+Add the ./alpha entry point to the exports field of package.json:
+
+```json
+{
+  "exports": {
+    ".": "./src/index.ts",
+    "./alpha": "./src/alpha.tsx",
+    "./package.json": "./package.json"
+  }
+}
+```
+
+2. Move your frontend wiring from YAML into plugin extensions. For each item in your dynamicPlugins.frontend configuration, implement the equivalent NFS extension in src/alpha.tsx:
+* Replace dynamicRoutes and menuItem entries with PageBlueprint extensions.
+* Replace mountPoints and entityTabs entries with EntityCardBlueprint, EntityContentBlueprint, or HomePageWidgetBlueprint extensions.
+* Replace routeBindings with route references bound through app.routes.bindings.
+* Replace appIcons with page extension icons.
+* Replace apiFactories with ApiBlueprint extensions.
+
+For the complete key-by-key mapping, see Old Frontend System to New Frontend System configuration key mapping.
+3. Re-export your plugin as a dynamic plugin by using the Red Hat Developer Hub CLI.
+4. Test your updated plugin on an NFS-enabled instance. Add the plugin to a Red Hat Developer Hub 2.1 instance or to Red Hat Developer Hub Local configured for 2.1, set app.packages: all (or include your package explicitly), and verify routes, entity tabs, cards, APIs, and cross-plugin links.
+
+* Confirm that the plugin loads without errors on the NFS-enabled instance and that all functionality works as expected.
+
+* For the complete key-by-key mapping from Old Frontend System configuration keys to their New Frontend System equivalents, see Old Frontend System to New Frontend System configuration key mapping.
+* For the complete front-end migration workflow, including homepage, global header, and navigation customizations, see Migrate to the front-end system to use blueprint-based dynamic routing.
+* For an overview of the front-end system changes that affect your upgrade, see Front-end system changes that affect your Red Hat Developer Hub upgrade.
+* For guidance on preserving custom integrations after the upgrade, see Preserve custom integrations to maintain functionality after upgrade.
+* For the app-config key mapping from the old to the new front-end system, see Configuration key mapping from old to new front-end system.
+* For plugin authors updating plugin code, see Migrating Plugins to the New Frontend System.
+* For operators migrating dynamicPlugins.frontend configuration, see Migrating RHDH Frontend Configuration to the New Frontend System.
+
+#### Old Frontend System to New Frontend System configuration key mapping
+
+Check the list of Old Frontend System (OFS) dynamicPlugins.frontend configuration keys re-mapped to their New Frontend System (NFS) equivalents under the app.* model. In the NFS, plugins declare extensions, and you configure them through app.extensions, app.routes.bindings, and related keys.
+
+
+[NOTE]
+----
+Configuration alone cannot add UI that a plugin does not register as an NFS extension. If a customization previously required mountPoints and importName, the plugin must now expose that UI as an extension. If the extension does not appear after you install the plugin, the plugin needs an update. For custom plugins, see Migrate custom plugins to the New Frontend System.
+----
+
+##### Configuration key mapping
+
+
+
+##### Configuration file merging
+
+Backstage merges configuration files by replacing entire arrays when the same key appears in more than one file. If app.extensions is defined in both app-config.yaml and app-config.production.yaml, the higher-priority file&#8217;s array replaces the lower-priority one; entries are not merged individually. Because unlisted extensions are still auto-discovered, a local override file can contain only the extensions that you want to change.
+
+* Migrating RHDH Frontend Configuration to the New Frontend System
+
+### Move your platform to the Red Hat Developer Hub 2.1 standalone Helm chart
+
+When you move your production Red Hat Developer Hub instance to 2.1, you must export your current configuration, translate your values to the new standalone chart structure, and upgrade the release in place. This lets you run the platform with the correct container images without uninstalling the 1.x release.
+
+This phase helps you understand the Helm chart changes, translate your configuration values, update container image references, and upgrade the platform.
+
+#### Helm chart changes in RHDH 2.1
+
+The Red Hat Developer Hub 2.1 Helm chart is a standalone chart that replaces the 1.x chart structure. After you migrate your values file to the new structure, you can upgrade the existing release in place; you do not need to uninstall it first.
+
+The values.yaml keys move from the upstream.backstage and global paths to root-level keys. Because of this change, you must update your 1.x values file before you can use it with the 2.1 chart. If you use the bundled PostgreSQL subchart with a local database, also account for the new PostgreSQL 18 default image before you upgrade.
+
+* For more information about migrating your values file to the new structure and upgrading the release in place, see Migrate Helm chart values to RHDH 2.1.
+* For the key-by-key mapping from the 1.x structure to the flattened 2.1 structure, see Helm chart values mapping from 1.x to 2.1.
+* For the upstream chart maintainers' migration notes, see the upstream Helm chart migration guide in the rhdh-chart repository.
+
+#### Migrate Helm chart values to RHDH 2.1
+
+To migrate your Helm chart configuration to Red Hat Developer Hub 2.1, export your current Helm values, translate the configuration keys to the new format, and upgrade the release in place with the 2.1 chart.
+
+* Your cluster meets the minimum version that RHDH 2.1 requires: Red Hat OpenShift Container Platform 4.19 or later, or Kubernetes 1.32 or later. If you are running an older cluster, upgrade it before you migrate.
+* You have completed the pre-upgrade checklist and created a backup of your database.
+* You have added New Frontend System (NFS) support to your custom plugins.
+
+
+[TIP]
+----
+In your Helm values files, only include fields you have customized. Omitting the defaults makes maintenance easier and reduces merge conflicts on future chart upgrades.
+----
+
+1. Locate your existing values file(s) (typically stored in your Git repo or elsewhere). If you don't have them, you can export your current Helm values from a deployed release:
+
+```terminal
+$ helm get values <release-name> -n <namespace> > values-1.x.yaml
+```
+
+2. Translate your configuration keys using the Helm chart values mapping.
+For example, in the 1.x chart, values are nested under the upstream.backstage and global paths:
+
+```yaml
+upstream:
+  backstage:
+    image:
+      registry: registry.redhat.io
+      repository: rhdh/rhdh-hub-rhel9
+      tag: "1.10"
+    appConfig:
+      backend:
+        baseUrl: https://my-rhdh.example.com
+    extraEnvVars:
+      - name: MY_CUSTOM_VAR
+        value: my-value
+    extraEnvVarsSecrets:
+      - my-rhdh-secrets
+route:
+  enabled: true
+  host: my-rhdh.example.com
+global:
+  lightspeed:
+    enabled: true
+```
+
+In the 2.1 chart, the same values move to root-level keys, route moves under openshift, and lightspeed is renamed to intelligentAssistant:
+
+```yaml
+image:
+  registry: registry.redhat.io
+  repository: rhdh/rhdh-hub-rhel10 1
+  tag: "2.1"
+appConfig:
+  backend:
+    baseUrl: https://my-rhdh.example.com
+extraEnv:
+  - name: MY_CUSTOM_VAR
+    value: my-value
+extraEnvFrom:
+  - secretRef:
+      name: my-rhdh-secrets
+openshift:
+  route:
+    enabled: true
+    host: my-rhdh.example.com
+intelligentAssistant:
+  enabled: true
+```
+
+The container image repository name also changes from the Red Hat Enterprise Linux (RHEL) 9 name to the RHEL 10 name. See the next step.
+3. Choose how to handle PostgreSQL. The 2.1 chart changes the default PostgreSQL image from registry.redhat.io/rhel9/postgresql-15 to registry.redhat.io/rhel10/postgresql-18, but PostgreSQL 15 remains supported on Helm. An existing PostgreSQL 15 data directory does not start on PostgreSQL 18, so you must select one of the following paths:
+* To move the local database to PostgreSQL 18, complete Upgrade the local PostgreSQL database for Helm deployments instead of the "Upgrade the existing release" step; it stops the application, replaces the data volume, and runs the helm upgrade command. If you run the standard helm upgrade with the PostgreSQL 15 volume still attached, the database fails to start and restarts repeatedly.
+* To keep PostgreSQL 15, pin the image and digest as described in the Helm chart values mapping. In the next step, do not rename the PostgreSQL image: it is the exception to the RHEL 10 renames and must stay on rhel9/postgresql-15.
+If you use an external PostgreSQL 15 server instead of the chart-managed local database, no database migration is required.
+4. Update your container image references from RHEL 9 to RHEL 10 names using the container image renames reference. If you chose to keep PostgreSQL 15, leave the PostgreSQL image on rhel9/postgresql-15; it is the one image that does not move to a RHEL 10 name in that case.
+5. Upgrade the existing release in place with the 2.1 chart and your translated values:
+
+[NOTE]
+----
+Skip this step if you are upgrading the local database to PostgreSQL 18: the PostgreSQL upgrade procedure performs this helm upgrade at the correct point.
+----
+
+```terminal
+$ helm upgrade --install <release-name> <chart_repo>/redhat-developer-hub -n <namespace> -f values-2.1.yaml
+```
+
+
+[IMPORTANT]
+----
+You do not need to uninstall the 1.x release. The standalone 2.1 chart upgrades the existing release, provided that your values file uses the new structure.
+----
+
+* Verify that the Red Hat Developer Hub platform starts without errors.
+
+#### Helm chart values mapping from 1.x to 2.1
+
+The RHDH 2.1 Helm chart no longer wraps the upstream backstage subchart. Values that lived under the upstream.backstage and global paths are flattened to root-level keys, so you cannot reuse your 1.x values file. Use this reference to translate each value.
+
+
+[NOTE]
+----
+Fields that are not listed in the following tables keep the same path. Where a table shows a new path, use that path. If a field you use is not mentioned at all, carry it over as-is.
+This mapping is based on the upstream chart maintainers' upstream Helm chart migration guide, which you can consult for additional detail.
+----
+
+##### Default changes to review before upgrading
+
+Before you translate your values, check these default changes:
+
+* Intelligent Assistant (formerly Lightspeed) remains enabled by default. If you explicitly disabled it in your 1.x chart, set intelligentAssistant.enabled: false.
+* PostgreSQL image defaults to registry.redhat.io/rhel10/postgresql-18, but PostgreSQL 15 remains supported on Helm. An existing PostgreSQL 15 data directory does not start on PostgreSQL 18, so you must choose one of the following paths:
+* To upgrade the database to PostgreSQL 18, see Upgrade the local PostgreSQL database for Helm deployments.
+* To keep PostgreSQL 15, set postgresql.image.repository: rhel9/postgresql-15 (the 1.10 image; rhel10/postgresql-15 does not exist). Because the default postgresql.image.digest reflects the PostgreSQL 18 image, you must also set postgresql.image.digest to the digest of the 1.10 PostgreSQL 15 image. Read that digest from the running database StatefulSet before you upgrade:
+
+```terminal
+$ oc -n <your_namespace> get statefulset <release_name>-postgresql -o jsonpath='{.spec.template.spec.containers[0].image}'
+```
+
+
+If you already upgraded with the PostgreSQL 18 default and the database is crash-looping, updating the values is not enough on its own: delete the stuck <release_name>-postgresql-0 pod so that the StatefulSet recreates it with the PostgreSQL 15 image.
+* Autoscaling (autoscaling.maxReplicas) default changed from 100 to 3.
+
+##### Key structural changes
+
+
+
+##### Container image
+
+
+
+##### Chart-level overrides
+
+
+
+##### Global parameters
+
+
+
+##### App config
+
+
+
+##### Authentication
+
+
+
+##### Dynamic plugins
+
+
+
+##### Pod scheduling, replicas, and metadata
+
+
+
+##### Service account
+
+
+
+##### Container command, args, and environment
+
+
+
+##### Volumes, mounts, init containers, and sidecars
+
+
+
+##### Security contexts, resources, and probes
+
+
+
+##### Service
+
+
+
+##### OpenShift Route
+
+
+
+##### Autoscaling and Pod Disruption Budget
+
+
+
+##### Ingress and Gateway API HTTPRoute
+
+
+
+##### Catalog index
+
+
+
+##### PostgreSQL (Bitnami subchart)
+
+
+
+##### Metrics and monitoring
+
+
+
+##### Network policies
+
+
+
+##### Intelligent Assistant (formerly Lightspeed)
+
+
+
+
+[NOTE]
+----
+The 1.x chart used flat lightspeed.* paths and some settings are restructured rather than simply renamed. When migrating AI assistant configuration, map Helm values to intelligentAssistant.* as shown in this table. The app-config renames from lightspeed to intelligent-assistant are a separate step. See Migrate AI assistant configuration.
+----
+
+##### Orchestrator
+
+If you deploy the Orchestrator, the orchestrator.sonataflowPlatform.* values are restructured in 2.1. The external database settings move under an externalDB object, the job and index image strings are split into structured image objects (registry, repository, and tag), and the database creation job settings are nested under dbCreationJob.
+
+
+
+##### Test pod
+
+
+
+##### Removed values with no equivalent
+
+
+
+#### Container image renames from RHEL 9 to RHEL 10
+
+The Red Hat Developer Hub 2.1 container images that Red Hat builds are based on RHEL 10 instead of RHEL 9. This reference lists the image name changes for these Red Hat Developer Hub containers, including images for disconnected environment mirroring.
+
+
+[NOTE]
+----
+Not all images that Red Hat Developer Hub deploys are based on RHEL 10. Some images that Red Hat does not build directly but still deploys as part of Red Hat Developer Hub remain on RHEL 9, for example:
+* registry.redhat.io/lightspeed-core/lightspeed-stack-rhel9: Deployed as a sidecar by default because the Red Hat Developer Hub Intelligent Assistant is enabled by default in Red Hat Developer Hub 2.1.
+* registry.redhat.io/offline-knowledge-portal/rhokp-rhel9: Deployed when you enable the Offline Knowledge Portal (OKP) feature for the Red Hat Developer Hub Intelligent Assistant.
+* registry.redhat.io/rhel9/postgresql-15: Still used if you choose to keep PostgreSQL 15 instead of moving the local database to PostgreSQL 18, either by pinning the image on Helm or by overriding RELATED_IMAGE_postgresql on the Operator.
+If you mirror images for a disconnected environment, include these RHEL 9 images in your mirroring configuration when the corresponding features are enabled.
+----
+
+
+
+
+[IMPORTANT]
+----
+The 2.1 chart ships every container image with an explicit digest by default. When both a tag and a digest are set, the chart renders the image reference as tag@digest. If you override an image tag while the chart's default digest still points to the original image, the reference can fail to resolve at pull time because Helm merges the default digest into your values.
+When you override an image with a custom tag, either set digest: "" to clear the default digest, or set digest to the correct digest for your tag. This applies to every image block, including image, catalogIndex.image, intelligentAssistant.core.image, and postgresql.image.
+----
+
+
+[NOTE]
+----
+If you mirror images for a disconnected environment, update your mirroring scripts to the RHEL 10 image set. Scripts that reference the RHEL 9 image names do not work with 2.1.
+----
+
+* For the procedures to mirror images and install Red Hat Developer Hub in a disconnected environment, see Install in an air-gapped environment.
+
+#### Upgrade the local PostgreSQL database for Helm deployments
+
+To move the chart-managed local database to the Red Hat Developer Hub 2.1 default of PostgreSQL 18, back up the current data and recreate the database volume. An existing PostgreSQL 15 data directory does not start on PostgreSQL 18.
+
+
+[NOTE]
+----
+The chart-managed local database is intended for evaluation and getting started, not for production. For production, use an external PostgreSQL database, which is not affected by this change. This procedure applies only to the local database.
+----
+
+Recreating the local database on PostgreSQL 18 is the recommended path, because Red Hat Developer Hub rebuilds most of its contents after startup. Red Hat Developer Hub re-ingests entities from the catalog locations defined in your app-config, but recreating discards data that exists only in the database, such as RBAC policies created through the UI or API, catalog locations registered through the UI, user settings, notifications, and scaffolder task history. If any of that data is irreplaceable, use one of these alternatives instead of the following procedure:
+
+* Preserve all data: follow the community-supported upstream procedure to dump the PostgreSQL 15 databases and restore them into PostgreSQL 18. See Local database migration in the rhdh-chart repository and Upgrading data through pg_dumpall in the PostgreSQL documentation.
+* Keep PostgreSQL 15: Red Hat Developer Hub 2.1 continues to support PostgreSQL 15, so you can stay on this version. Pin the image and digest as described in the Helm chart values mapping.
+
+* You have a recent backup of your Red Hat Developer Hub database that is independent of this procedure, for example a volume snapshot.
+* You have oc or kubectl access to the namespace, and the helm CLI configured for your release.
+* You have translated your Helm values to the 2.1 format and saved them as values-2.1.yaml, as described in Migrate Helm chart values to RHDH 2.1.
+
+1. Set the resource names for your release. The commands assume the default database resources:
+
+```terminal
+$ NAMESPACE=<your_namespace>
+$ RELEASE=<release_name>
+$ BACKSTAGE_WORKLOAD=$(oc -n "$NAMESPACE" get deployment -l "app.kubernetes.io/instance=${RELEASE},app.kubernetes.io/component=backstage" -o name)
+$ DB_STATEFULSET="${RELEASE}-postgresql"
+$ DB_POD="${DB_STATEFULSET}-0"
+$ DB_PVC="data-${DB_POD}"
+```
+
+2. Save the release values and stop Red Hat Developer Hub so that no client writes to the database:
+
+```terminal
+$ helm get values "$RELEASE" -n "$NAMESPACE" -o yaml > values-before-migration.yaml
+$ oc -n "$NAMESPACE" scale "$BACKSTAGE_WORKLOAD" --replicas=0
+$ oc -n "$NAMESPACE" wait --for=delete pod -l "app.kubernetes.io/instance=${RELEASE},app.kubernetes.io/component=backstage" --timeout=5m
+```
+
+
+Waiting for the pods to terminate ensures that no client writes to the database while you take the backup, because oc scale returns before the pods stop.
+3. Capture a logical backup that you can keep, in case you later decide to restore the data. Confirm that the dump file is nonempty before you continue, because the next step deletes the data:
+
+```terminal
+$ oc -n "$NAMESPACE" exec "$DB_POD" -- pg_dumpall -U postgres > postgresql-15.sql
+$ test -s postgresql-15.sql
+```
+
+4. Delete the database StatefulSet and its persistent volume claim. This removes the PostgreSQL 15 data, so keep the backup. The credentials Secret is not affected:
+
+```terminal
+$ oc -n "$NAMESPACE" delete statefulset "$DB_STATEFULSET" --wait=true
+$ oc -n "$NAMESPACE" delete pvc "$DB_PVC" --wait=true
+```
+
+5. Upgrade the release to version 2.1 with your translated values. The chart initializes a fresh PostgreSQL 18 database:
+
+```terminal
+$ helm upgrade --install "$RELEASE" <chart_repo>/redhat-developer-hub -n "$NAMESPACE" -f values-2.1.yaml
+$ oc -n "$NAMESPACE" rollout status "$BACKSTAGE_WORKLOAD" --timeout=15m
+```
+
+
+This is the same helm upgrade command as the "Upgrade the existing release" step in Migrate Helm chart values to RHDH 2.1. Run it here instead, because the database volume must be replaced first.
+
+1. Confirm that the database runs PostgreSQL 18. The command must report 18.x:
+
+```terminal
+$ oc -n "$NAMESPACE" exec "$DB_POD" -- psql -X -U postgres -tAc 'SHOW server_version'
+```
+
+2. Verify that Red Hat Developer Hub starts successfully and that the expected catalog data is present.
+
+#### Upgrade the local PostgreSQL database for Operator deployments
+
+To move the Operator-managed local database to the Red Hat Developer Hub 2.1 default of PostgreSQL 18, back up the current data and recreate the database volume after you approve the upgrade. An existing PostgreSQL 15 data directory does not start on PostgreSQL 18.
+
+
+[NOTE]
+----
+The Operator-managed local database is intended for evaluation and getting started, not for production. For production, use an external PostgreSQL database, which is not affected by this change. This procedure applies only to the local database.
+----
+
+Recreating the local database on PostgreSQL 18 is the recommended path, because Red Hat Developer Hub rebuilds most of its contents after startup. Red Hat Developer Hub re-ingests entities from the catalog locations defined in your app-config, but recreating discards data that exists only in the database, such as RBAC policies created through the UI or API, catalog locations registered through the UI, user settings, notifications, and scaffolder task history. If any of that data is irreplaceable, use one of these alternatives instead of the following procedure:
+
+* Preserve all data: follow the community-supported upstream procedure to dump the PostgreSQL 15 databases and restore them into PostgreSQL 18. See Local database migration in the rhdh-operator repository and Upgrading data through pg_dumpall in the PostgreSQL documentation.
+* Keep PostgreSQL 15: Red Hat Developer Hub 2.1 continues to support PostgreSQL 15, so you can stay on this version. However, with the Operator you cannot keep PostgreSQL 15 for an individual instance, because the RELATED_IMAGE_postgresql environment variable overrides the image set in the custom resource. Before you approve the 2.1 InstallPlan, set RELATED_IMAGE_postgresql in the Operator Subscription config.env to the full PostgreSQL 15 image reference, including the digest, for example registry.redhat.io/rhel9/postgresql-15@sha256:<1_10_digest>. The repository alone resolves to the latest tag; read the 1.10 digest from the running StatefulSet:
+
+```terminal
+$ oc -n <your_namespace> get statefulset backstage-psql-<backstage_cr_name> -o jsonpath='{.spec.template.spec.containers[0].image}'
+```
+
+
+This setting is cluster-wide and takes effect immediately for every Backstage custom resource in all namespaces, and reverting it has the same blast radius.
+
+* You have a recent backup of your Red Hat Developer Hub database that is independent of this procedure, for example a volume snapshot.
+* You have oc or kubectl access to the namespace.
+* You have set the Red Hat Developer Hub Operator Subscription to manual InstallPlan approval and switched its update channel to fast-2.1. The 2.1 upgrade does not appear while the channel points to a 1.10 release, and with automatic approval the upgrade starts as soon as the channel changes, which leaves no window to back up the database.
+* You have identified every Red Hat Developer Hub instance that the Operator manages, because the InstallPlan is cluster-wide: approving it switches every instance to PostgreSQL 18 at the same time, across all namespaces. Coordinate downtime for all database clients.
+* You have not yet approved the 2.1 InstallPlan for the Red Hat Developer Hub Operator.
+
+
+[NOTE]
+----
+If the Operator manages more than one Red Hat Developer Hub instance, the InstallPlan still applies to all of them at once, and you can approve it only once. Complete the backup and database-stop steps (steps 1 through 4) for every instance first. Then, approve the InstallPlan once (step 5), and complete the remaining steps for each instance.
+----
+
+1. Set the resource names. The commands assume the default database resources:
+
+```terminal
+$ NAMESPACE=<your_namespace>
+$ BACKSTAGE_CR=<backstage_cr_name>
+$ DB_STATEFULSET="backstage-psql-${BACKSTAGE_CR}"
+$ DB_POD="${DB_STATEFULSET}-0"
+$ DB_PVC="data-${DB_POD}"
+```
+
+
+[NOTE]
+----
+The database credentials are in backstage-psql-secret-<backstage_cr_name>. Keep this Secret and a copy of the Backstage custom resource until the upgrade is verified.
+----
+2. Record the original replica count, then stop Red Hat Developer Hub through the custom resource so that reconciliation keeps it stopped:
+
+```terminal
+$ BACKSTAGE_REPLICAS=$(oc -n "$NAMESPACE" get deployment "backstage-${BACKSTAGE_CR}" -o jsonpath='{.spec.replicas}')
+$ oc -n "$NAMESPACE" get backstage "$BACKSTAGE_CR" -o yaml > backstage-before-migration.yaml
+$ oc -n "$NAMESPACE" patch backstage "$BACKSTAGE_CR" --type merge -p '{"spec":{"deployment":{"patch":{"spec":{"replicas":0}}}}}'
+$ oc -n "$NAMESPACE" wait --for=delete pod -l "rhdh.redhat.com/app=backstage-${BACKSTAGE_CR}" --timeout=5m
+```
+
+3. Capture a logical backup that you can keep, in case you later decide to restore the data. Confirm that the dump file is nonempty before you continue, because a later step deletes the data:
+
+```terminal
+$ oc -n "$NAMESPACE" exec "$DB_POD" -- pg_dumpall -U postgres > postgresql-15.sql
+$ test -s postgresql-15.sql
+```
+
+
+[NOTE]
+----
+In disconnected installations, take the backup before you apply the 2.1 rhdh-idms ImageDigestMirrorSet, because the generated manifest replaces the 1.10 mirror configuration. Preserve the PostgreSQL 15 source-to-mirror mapping alongside the new PostgreSQL 18 mapping; without it, the mirrored PostgreSQL 15 image stops resolving once the 2.1 ImageDigestMirrorSet replaces the 1.10 image.
+----
+4. Stop the database StatefulSet so that no pod holds the data volume during the upgrade. Scaling the StatefulSet to zero prevents the PostgreSQL 18 pod from entering CrashLoopBackOff on the retained PostgreSQL 15 volume, and lets you delete the volume without a pod mounting it:
+
+```terminal
+$ oc -n "$NAMESPACE" scale statefulset "$DB_STATEFULSET" --replicas=0
+$ oc -n "$NAMESPACE" wait --for=delete "pod/$DB_POD" --timeout=5m
+```
+
+5. The backup is complete and the database is stopped. Approve the upgrade:
+1. Approve the 2.1 InstallPlan to upgrade the Operator from 1.10 to 2.1, as described in Approve the Operator InstallPlan. The warning in that procedure refers to this migration; because you have already backed up and stopped the database, continue and approve the InstallPlan.
+2. After the upgrade, the Operator reconciles the database StatefulSet to the PostgreSQL 18 image while it stays scaled to zero, because the 2.1 template does not reset the replica count. Wait until the StatefulSet reports the PostgreSQL 18 image and zero replicas before you continue:
+
+```terminal
+$ oc -n "$NAMESPACE" get statefulset "$DB_STATEFULSET" -o jsonpath='{.spec.replicas}{" "}{.spec.template.spec.containers[0].image}{"\n"}'
+```
+
+6. Delete the data volume and initialize PostgreSQL 18. Because the StatefulSet is scaled to zero, no pod mounts the volume and the deletion completes. Deleting the PVC removes the PostgreSQL 15 data, so keep the backup. Scaling the StatefulSet back to one replica creates a fresh PostgreSQL 18 database:
+
+```terminal
+$ oc -n "$NAMESPACE" delete pvc "$DB_PVC" --wait=true
+$ oc -n "$NAMESPACE" scale statefulset "$DB_STATEFULSET" --replicas=1
+$ oc -n "$NAMESPACE" rollout status "statefulset/$DB_STATEFULSET" --timeout=10m
+```
+
+7. Restart Red Hat Developer Hub with the original replica count:
+
+```terminal
+$ oc -n "$NAMESPACE" patch backstage "$BACKSTAGE_CR" --type merge -p "{\"spec\":{\"deployment\":{\"patch\":{\"spec\":{\"replicas\":${BACKSTAGE_REPLICAS}}}}}}"
+$ oc -n "$NAMESPACE" rollout status "deployment/backstage-${BACKSTAGE_CR}" --timeout=15m
+```
+
+
+1. Confirm that the database runs PostgreSQL 18. The command must report 18.x:
+
+```terminal
+$ oc -n "$NAMESPACE" exec "$DB_POD" -- psql -X -U postgres -tAc 'SHOW server_version'
+```
+
+2. Verify that Red Hat Developer Hub starts successfully and that the expected catalog data is present.
+
+### Update permissions and configuration to match renamed services
+
+In order to update the platform to run on 2.1, you need to update your RBAC policies, AI assistant configuration, and plugin distribution references to use the new names and formats, so that you can continue to provide access for your users and ensure the platform recognizes your existing settings.
+
+This phase helps you migrate AI assistant configuration, update RBAC policies, reconfigure Llama Stack connections, and replace plugin package references with OCI artifact URLs.
+
+
+[IMPORTANT]
+----
+Plugin distribution references are an exception to the "after the platform is running" timing. The bundled Dynamic Plugin Wrapper paths are not available in the 2.1 image, so you must replace them before the first 2.1 startup. Apply the updated references in the values or custom resource that you use to upgrade to 2.1, not after the platform starts.
+Where possible, use a ref://<plugin-name> reference rather than a pinned oci:// image. Because a ref:// reference resolves by plugin name, the upgraded deployment automatically uses the newer plugin digest and rolls out the current plugin as part of the 2.1 upgrade, without a further manual change. For the steps, see Migrate plugin references to OCI format.
+----
+
+#### Permission and RBAC changes in RHDH 2.1
+
+Red Hat Developer Hub 2.1 replaces the CRUD permission model with feature-linked permissions, renames permission identifiers, and unifies actions to use. Old identifiers are silently ignored, so update your role-based access control (RBAC) policies before users lose access.
+
+##### From CRUD actions to feature-linked permissions
+
+In RHDH 1.x, a feature typically defined several permissions, one for each action, such as read, create, update, and delete. A role granted access to each action separately.
+
+In RHDH 2.1, each feature defines a single permission that grants full use of that feature. A role either has the permission to use a feature or it has no access. Because the permissions are no longer split by action, every feature permission uses the use action in a role-based access control (RBAC) policy.
+
+This change affects the Intelligent Assistant features, whose permissions were renamed from lightspeed.* to intelligent-assistant.* as part of the rebrand.
+
+##### Old permission names are silently ignored
+
+RHDH 2.1 does not recognize the old lightspeed.* permission identifiers or the old CRUD action verbs. A policy that references an old identifier does not produce an error. Instead, the policy has no effect, and the affected users lose access without any warning in the logs.
+
+Because this is a silent failure, you must audit every RBAC policy, conditional policy rule, and automation script that references a renamed permission, and update it to the new identifier and the use action.
+
+##### UI visibility follows the feature permission
+
+Because each feature maps to a single permission, user interface (UI) visibility for that feature follows the same permission. When a role does not have a feature permission, the corresponding UI elements are hidden for users with that role, rather than shown and then blocked with error displayed on use. Granting the feature permission restores both the feature and its UI elements.
+
+* Update RBAC policies for RHDH 2.1
+* Permission changes from RHDH 1.10 to 2.1
+* AI permissions mapping from 1.x to 2.1
+
+#### Update RBAC policies for RHDH 2.1
+
+Update your role-based access control (RBAC) policies to the Red Hat Developer Hub 2.1 feature-linked permission model so that users keep access. Replace each renamed permission identifier and change the action to use.
+
+* You have completed the platform migration and installed RHDH 2.1.
+* You have access to your RBAC policy files, such as the policy CSV file and any conditional policy files.
+* You have reviewed the renamed permissions in Permission changes from RHDH 1.10 to 2.1.
+
+1. Locate the old permission identifiers in your RBAC configuration:
+1. In your policy CSV file, find every policy line that references a lightspeed.* permission.
+2. In your conditional policy files, find every rule that references a lightspeed.* permission.
+3. In any automation or scripts that generate policies, find every reference to a lightspeed.* permission.
+2. Map each old identifier to its RHDH 2.1 equivalent by using Permission changes from RHDH 1.10 to 2.1. Several old CRUD permissions for a feature map to a single new feature permission.
+3. Update each policy line to the new permission model:
+1. Replace the old permission identifier with the new intelligent-assistant.* identifier.
+2. Change the action to use.
+3. Remove any duplicate lines that result from several old permissions mapping to the same new permission.
+4. Re-apply conditional policies:
+1. Update each conditional policy rule to reference the new permission identifier and the use action.
+2. Re-apply the updated conditional policies to your deployment.
+5. Apply the updated RBAC policies to your RHDH 2.1 deployment.
+
+1. Sign in as a user whose role grants a migrated permission, and confirm that the user can use the feature and that its UI elements are visible.
+2. Sign in as a user whose role does not grant a permission, and confirm that the feature and its UI elements are hidden.
+3. Review the logs and confirm that no policies reference unrecognized lightspeed.* identifiers.
+
+* Permission and RBAC changes in RHDH 2.1
+* Permission changes from RHDH 1.10 to 2.1
+* AI permissions mapping from 1.x to 2.1
+* Migrate the AI assistant configuration
+
+#### Permission changes from RHDH 1.10 to 2.1
+
+When migrating from RHDH 1.10 to 2.1, use the following tables and policy examples to find the new, changed, and removed role-based access control (RBAC) permissions and update your policies.
+
+##### New, changed, and removed permissions
+
+The permission model changes affect the Intelligent Assistant features. The following table groups the changes by feature.
+
+
+
+For the per-permission mapping and example policy lines, see AI permissions mapping from 1.x to 2.1.
+
+##### Before and after policy CSV example
+
+The following example shows a 1.x policy CSV file that grants a team access to the chat, Notebooks, and MCP features by using the old CRUD permissions:
+
+
+```text
+p, role:default/<team>, lightspeed.chat.read, read, allow
+p, role:default/<team>, lightspeed.chat.create, create, allow
+p, role:default/<team>, lightspeed.chat.update, update, allow
+p, role:default/<team>, lightspeed.chat.delete, delete, allow
+p, role:default/<team>, lightspeed.notebooks.use, use, allow
+p, role:default/<team>, lightspeed.mcp.read, read, allow
+p, role:default/<team>, lightspeed.mcp.manage, update, allow
+```
+
+
+The following example shows the equivalent 2.1 policy CSV file. Each feature uses a single permission and the use action, so the four chat lines and the two MCP lines each collapse to one line:
+
+
+```text
+p, role:default/<team>, intelligent-assistant.chat, use, allow
+p, role:default/<team>, intelligent-assistant.notebooks, use, allow
+p, role:default/<team>, intelligent-assistant.mcp.tools, use, allow
+```
+
+
+
+[IMPORTANT]
+----
+This is a breaking change. RHDH 2.1 does not recognize the old lightspeed.* identifiers or the old CRUD action verbs, and ignores them without an error. Update every policy CSV file, conditional policy rule, and automation script before you upgrade.
+----
+
+* Permission and RBAC changes in RHDH 2.1
+* Update RBAC policies for RHDH 2.1
+* AI permissions mapping from 1.x to 2.1
+
+#### AI assistant changes in RHDH 2.1
+
+Red Hat Developer Hub 2.1 renames the AI assistant to the Red Hat Developer Hub Intelligent Assistant. Configuration keys, route paths, and RBAC permissions change, and the Lightspeed Core Service replaces the Llama Stack backend. Configuration that still references lightspeed is silently ignored.
+
+##### Rebrand to the Intelligent Assistant
+
+The AI assistant is renamed from Red Hat Developer Lightspeed for Red Hat Developer Hub to the Red Hat Developer Hub Intelligent Assistant. The plugin name, the user interface label, and the associated configuration all change to use intelligent-assistant in place of lightspeed.
+
+##### Configuration key changes
+
+The naming differs between the Helm chart and app-config, so you cannot apply a single find-and-replace across both:
+
+* In the Helm chart, the global.lightspeed.* values move to the intelligentAssistant.* structure, which uses camel case. Some settings are restructured rather than renamed.
+* In app-config, the keys use intelligent-assistant in place of lightspeed.
+
+##### Route path change
+
+The route path for the AI assistant changes from /lightspeed to /intelligent-assistant. Update any references to the old route path, such as reverse proxy rules or bookmarks.
+
+##### Llama Stack replaced by LCORE
+
+The Llama Stack integration is removed. The Lightspeed Core Service (LCORE) replaces it as the intermediary layer between the Intelligent Assistant and your AI backend, and all model, validation, tool, and vector-store settings consolidate into a single lightspeed-stack.yaml file. For the full configuration changes and the procedure to migrate off the direct Open GenAI Stack (OGX) APIs, see Migrate Developer Hub Intelligent Assistant configuration to remove OGX dependencies.
+
+##### Permission model change
+
+The AI assistant RBAC permissions are renamed from lightspeed.* to intelligent-assistant.*, and the create, read, update, and delete (CRUD) action verbs are replaced with a single use action. Old permission names are silently ignored, so you must update your RBAC policies before you upgrade.
+
+* Migrate the AI assistant configuration
+* Helm chart values mapping from 1.x to 2.1
+* AI permissions mapping from 1.x to 2.1
+* Permission and RBAC changes in RHDH 2.1
+* Enable AI assistance for developers
+* Migrate Developer Hub Intelligent Assistant configuration to remove OGX dependencies
+
+#### Migrate the AI assistant configuration
+
+In Red Hat Developer Hub 2.1, the AI assistant is renamed from Red Hat Developer Lightspeed for Red Hat Developer Hub to Red Hat Developer Hub Intelligent Assistant, and the Lightspeed Core Service (LCORE) replaces the Llama Stack backend. To migrate, update your Helm values or custom resource (CR), app-config keys, and RBAC policies.
+
+
+[IMPORTANT]
+----
+Helm values and app-config use different naming. In the Helm chart, the keys use camel case, for example intelligentAssistant.*, and some settings are restructured rather than simply renamed. In app-config, the keys and route paths use intelligent-assistant. Do not apply a single find-and-replace of lightspeed across both surfaces.
+----
+
+* You have completed the platform migration and installed the 2.1 Helm chart or Operator.
+* You have access to your Red Hat Developer Hub deployment manifests, configuration files, and RBAC policy files.
+
+1. Update your Helm values or Operator custom resource:
+1. Map the global.lightspeed.* values to the intelligentAssistant.* structure. Some settings are restructured, not just renamed. For the complete mapping, see the Developer Hub Intelligent Assistant section of the Helm chart values mapping.
+2. If you use the Operator, change any explicit lightspeed flavor name to intelligent-assistant.
+2. Rename AI assistant app-config keys:
+1. Replace lightspeed with intelligent-assistant in your app-config keys.
+2. Update route path references from /lightspeed to /intelligent-assistant.
+3. If you persisted Intelligent Assistant Notebook data in your 1.10 deployment, migrate it to a persistent volume so that existing Notebooks remain available after the upgrade. For the procedure, see Enable data persistence for Intelligent Assistant Notebooks.
+4. Update your RBAC policies to use the new permission identifiers. RHDH 2.1 replaces the lightspeed.* permission namespace with intelligent-assistant.* and mcp.*, and uses the single use action instead of the read, create, update, and delete actions. For the full mapping of old to new permission names, see AI permissions mapping from 1.x to 2.1.
+
+For example, the four chat permissions collapse to a single permission. Replace:
+
+```text
+p, role:default/<team>, lightspeed.chat.read, read, allow
+p, role:default/<team>, lightspeed.chat.create, create, allow
+p, role:default/<team>, lightspeed.chat.update, update, allow
+p, role:default/<team>, lightspeed.chat.delete, delete, allow
+```
+
+
+with:
+
+```text
+p, role:default/<team>, intelligent-assistant.chat, use, allow
+```
+
+
+[IMPORTANT]
+----
+The new permission grants full access to a feature. A role cannot keep partial access, such as read-only chat or create-without-delete chat. For each role with partial access, decide whether to grant full access or no access to the feature. A deny on a new permission blocks the entire feature, so review inherited roles and existing denies before you migrate.
+----
+5. Update every source that configures RBAC policies, not only the policy CSV file:
+1. If you grant AI features through permission.rbac.defaultPermissions.basicPermissions, replace the old chat, Notebooks, and MCP entries with the new feature permissions and the use action. The default role applies to every authenticated user, so review previous partial grants before you consolidate them.
+2. If permission.rbac.pluginsWithPermission contains lightspeed, replace that entry with intelligent-assistant so that the RBAC UI can discover the new permissions. Keep the other entries.
+3. Update any conditional policy rules and automation scripts that reference lightspeed.* identifiers.
+
+For the full RBAC update procedure, including conditional policies, see Update RBAC policies for RHDH 2.1. To mount updated policy files during deployment, see Define authorizations in external files by using Helm or Define authorizations in external files by using the Operator.
+6. Apply the updated configuration and restart your RHDH deployment. The policyFileReload setting reloads policy files only; changes to application configuration, such as defaultPermissions, require a workload rollout to take effect.
+
+1. Open the Intelligent Assistant chat interface and verify that the assistant responds.
+2. If you use Notebooks, verify that existing Notebooks are accessible from the My Notebooks dashboard.
+3. Using a fresh session for a non-administrator account that has the migrated chat permission, confirm that the chat entry points are available and that the user can send a prompt and reopen a conversation.
+4. Using a non-administrator account that has no effective chat grant, confirm that the chat entry points are hidden and that an authenticated request to GET /api/intelligent-assistant/v2/conversations returns HTTP 403. An unauthenticated HTTP 401 response does not verify the policy. Use non-administrator accounts, because administrator access can hide missing grants.
+5. Review the RHDH logs and confirm that no policy references an unrecognized lightspeed.* identifier.
+
+* AI assistant changes in RHDH 2.1
+* AI permissions mapping from 1.x to 2.1
+* Helm chart values mapping from 1.x to 2.1
+* Update RBAC policies for RHDH 2.1
+* Large language model (LLM) requirements
+* Enable data persistence for Intelligent Assistant Notebooks
+* Enable AI assistance for developers
+* Migrate Developer Hub Intelligent Assistant configuration to remove OGX dependencies
+
+#### AI permissions mapping from 1.x to 2.1
+
+Check the list of intelligent-assistant.* permissions defined in RHDH 2.1, with re-mapping from the old lightspeed.* permissions where an equivalent exists, and CSV policy examples.
+
+
+[NOTE]
+----
+The RHDH 2.1 Intelligent Assistant defines the following permissions only: intelligent-assistant.chat, intelligent-assistant.notebooks, intelligent-assistant.mcp.tools, and intelligent-assistant.skills. These are basic permissions and the CSV policy action is use. There is no intelligent-assistant.configure permission.
+----
+
+
+
+#### Plugin distribution changes in RHDH 2.1
+
+In RHDH 2.1, bundled plugin wrappers are removed from the image and plugins are consumed only as Open Container Initiative (OCI) artifacts. A plugin that references a wrapper by a local path no longer resolves after you upgrade.
+
+##### Dynamic Plugin Wrappers are removed
+
+In earlier releases, the RHDH image shipped a set of bundled Dynamic Plugin Wrappers that you could reference by using a local path, for example package: ./dynamic-plugins/dist/<plugin-name>. RHDH 2.1 no longer ships these wrappers in the image.
+
+As a result, any plugin entry that uses a local wrapper path no longer resolves after the upgrade. This applies to local paths wherever they appear, including the following locations:
+
+* The dynamic-plugins.yaml file
+* The global.dynamic.plugins values in your Helm chart configuration
+
+In the 2.1 Helm chart, replace this path with dynamicPlugins.plugins.
+* Your dynamic plugins ConfigMap referenced in your Backstage Custom Resource (CR) or the spec.application.dynamicPlugins configuration in your CR
+
+
+[IMPORTANT]
+----
+The package: ./dynamic-plugins/dist/<plugin-name> pattern, and any equivalent local wrapper path, is no longer valid in RHDH 2.1. Plugins that still use these paths fail to load after the upgrade. You must update each entry to an OCI reference before you upgrade. For the required steps, see Migrate plugin references to OCI format.
+----
+
+##### Plugins are consumed as OCI artifacts
+
+In RHDH 2.1, you reference a plugin by using one of the following package formats:
+
+package: oci://<image-reference>:: References a plugin that is packaged as a pinned OCI image, for example oci://registry.redhat.io/rhdh/<image-name>:<tag>!<plugin-name> for a Red Hat supported plugin. Custom or community plugin images can be in your own registry.
+package: ref://<plugin-name>:: References a catalog plugin by using a stable, name-based reference. RHDH resolves the reference to the corresponding OCI artifact.
+
+The default plugins that ship with RHDH 2.1, and the catalog references that RHDH resolves, are OCI-based.
+
+##### The plugin catalog is OCI-only
+
+The plugin catalog, the Package entities that it exposes, and the generated plugin tables in the documentation list OCI artifacts only. Bundled wrapper paths are no longer published as valid artifacts and are not available as catalog references.
+
+When you look up a plugin to migrate, use the OCI artifact reference that the plugin catalog or the generated plugin tables provide. Do not expect a local wrapper path to be listed. For the list of supported plugins and their OCI artifact references, see link:Dynamic plugins reference.
+
+##### Legacy plugin wrapper references are discontinued
+
+Bundled Dynamic Plugin Wrapper paths and older community package references are no longer supported in RHDH 2.1. A configuration that installs a plugin from one of these references no longer resolves. Replace these references with the OCI artifact for the equivalent RHDH 2.1 plugin. For a mapping of discontinued references to their RHDH 2.1 OCI references, see Plugin wrapper to RHDH 2.1 OCI reference mapping.
+
+
+[NOTE]
+----
+This change is a removed function in RHDH 2.1: the RHDH image no longer ships bundled plugin wrappers, and the default plugins and catalog references are OCI-based. For the complete list of removed functions, see the RHDH 2.1 release notes.
+----
+
+#### Migrate plugin references to OCI format
+
+Because RHDH 2.1 removes the bundled Dynamic Plugin Wrappers from the image, you must replace every local wrapper path in your plugin configuration with an Open Container Initiative (OCI) reference, by using either an oci:// reference or a ref://<plugin-name> reference.
+
+* You identified every plugin entry that uses a local Dynamic Plugin Wrapper path. These entries can appear in the dynamic-plugins.yaml file, in the global.dynamic.plugins values of your Helm chart configuration, or in the dynamicPlugins configuration of your Operator custom resource (CR).
+* You have the OCI artifact reference for each plugin. Use the reference that the plugin catalog or the generated plugin tables provide. Red Hat supported plugins for RHDH 2.1 are published to registry.redhat.io/rhdh/. For the full list, see link:Dynamic plugins reference.
+
+1. For each plugin that uses a local wrapper path (./dynamic-plugins/dist/), replace the package value with an OCI reference.
+* To reference a plugin that is packaged as a pinned OCI image, use an oci:// reference.
+* To reference a catalog plugin by using a stable, name-based reference, use a ref://<plugin-name> reference.
+
+For example, the following plugin entry uses a local wrapper path, which is no longer valid in 2.1:
+
+```yaml
+plugins:
+  - package: ./dynamic-plugins/dist/<plugin-name>
+    disabled: false
+    pluginConfig: {}
+```
+
+
+To reference the same plugin as a pinned OCI image, use an oci:// reference. Red Hat supported plugins are published to registry.redhat.io/rhdh/; custom or community plugin images can be in your own registry:
+
+```yaml
+plugins:
+  - package: oci://registry.redhat.io/rhdh/<image-name>:<tag>!<plugin-name>
+    disabled: false
+    pluginConfig: {}
+```
+
+
+To reference the same plugin as a catalog plugin, use a ref://<plugin-name> reference:
+
+```yaml
+plugins:
+  - package: ref://<plugin-name>
+    disabled: false
+    pluginConfig: {}
+```
+
+2. If your configuration still references plugins by an older community package name, replace each one with the OCI artifact for the equivalent RHDH 2.1 plugin. For the reference formats, see Plugin wrapper to RHDH 2.1 OCI reference mapping.
+3. Apply the same change in every location that references plugins by a local path, including the dynamic-plugins.yaml file, the Helm chart values, and the Operator CR.
+4. For disconnected environments, mirror the OCI artifacts to your internal registry and update your references to point to the mirrored location.
+
+1. Start RHDH and confirm that it starts without plugin resolution errors.
+2. Confirm that all expected plugins are loaded. In the install-dynamic-plugins init container log, verify that each migrated plugin is installed and that no entry reports a missing local wrapper path.
+
+#### Plugin wrapper to RHDH 2.1 OCI reference mapping
+
+In RHDH 2.1, bundled Dynamic Plugin Wrapper paths and legacy community package references are no longer supported. Replace them with Open Container Initiative (OCI) references. Use this table to choose the correct reference format.
+
+
+[NOTE]
+----
+The plugin catalog and the generated plugin tables are the authoritative source for the reference of each supported plugin. Community plugin images are published to the ghcr.io registry; you can browse them on the rhdh-plugin-export-overlays packages page.
+----
+
+
+
+### Verify your migration and resolve common issues
+
+When you have completed all migration steps, you want to verify that the platform and plugins are functioning correctly and quickly diagnose any issues, so you can confirm the upgrade is complete and your teams can resume normal work.
+
+This phase helps you verify platform functionality, confirm RBAC policies, test AI assistant features, and troubleshoot common post-migration issues.
+
+#### Common migration issues for RHDH 2.1
+
+After completing all migration steps, some issues, such as silently ignored permissions or missing plugin registrations, might not produce error messages and require targeted verification.
+
+
+

@@ -1,0 +1,148 @@
+# Integrate
+
+## Extend software templates with Kubernetes custom actions
+
+### Kubernetes custom actions in Red Hat Developer Hub
+
+You can create and manage Kubernetes resources by using custom scaffolder actions in Red Hat Developer Hub templates. The Kubernetes custom actions plugin is preinstalled in a disabled state.
+
+### Enable Kubernetes custom actions plugin in Red Hat Developer Hub
+
+Enable the preinstalled Kubernetes custom actions plugin by updating the dynamic plugins configuration.
+
+In Red Hat Developer Hub, the Kubernetes custom actions are provided as a preinstalled plugin, which is disabled by default. You can enable the Kubernetes custom actions plugin by updating the disabled key value in your dynamic-plugins.yaml file.
+
+* Add a package with the Kubernetes custom action plugin name and update the disabled field in your dynamic-plugins.yaml file to enable the plugin. For example:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-kubernetes:<tag>
+    disabled: false
+```
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+1. Find your Backstage version in the RHDH release notes preface.
+2. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+
+[NOTE]
+----
+The default configuration for a plugin is extracted from the dynamic-plugins.default.yaml file, however, you can use a pluginConfig entry to override the default configuration.
+----
+
+### Use Kubernetes custom actions plugin in Red Hat Developer Hub
+
+Add Kubernetes actions to your custom templates to create namespaces and manage cluster resources.
+
+In Red Hat Developer Hub, the Kubernetes custom actions enable you to run template actions for Kubernetes.
+
+* To use a Kubernetes custom action in your custom template, add the following Kubernetes actions to your template:
+
+```yaml
+action: kubernetes:create-namespace
+id: create-kubernetes-namespace
+name: Create kubernetes namespace
+input:
+  namespace: my-rhdh-project
+  clusterRef: bar
+  token: TOKEN
+  skipTLSVerify: false
+  caData: Zm9v
+  labels: app.io/type=ns; app.io/managed-by=org;
+```
+
+
+* Configuring templates
+
+### Create a template using Kubernetes custom actions in Red Hat Developer Hub
+
+Define a Template object with Kubernetes actions to automate namespace creation and resource management.
+
+* To create a template, define a Template object as a YAML file.
+
+The Template object describes the template and its metadata. It also contains required input variables and a list of actions that are executed by the scaffolding service.
+
+```yaml
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: create-kubernetes-namespace
+  title: Create a kubernetes namespace
+  description: Create a kubernetes namespace
+spec:
+  type: service
+  parameters:
+    - title: Information
+      required: [namespace, token]
+      properties:
+        namespace:
+          title: Namespace name
+          type: string
+          description: Name of the namespace to be created
+        clusterRef:
+          title: Cluster reference
+          type: string
+          description: Cluster resource entity reference from the catalog
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Resource
+        url:
+          title: Url
+          type: string
+          description: Url of the kubernetes API, will be used if clusterRef is not provided
+        token:
+          title: Token
+          type: string
+          ui:field: Secret
+          description: Bearer token to authenticate with
+        skipTLSVerify:
+          title: Skip TLS verification
+          type: boolean
+          description: Skip TLS certificate verification, not recommended to use in production environment, default to false
+        caData:
+          title: CA data
+          type: string
+          ui:field: Secret
+          description: Certificate Authority base64 encoded certificate
+        labels:
+          title: Labels
+          type: string
+          description: Labels to be applied to the namespace
+          ui:widget: textarea
+          ui:options:
+            rows: 3
+          ui:help: 'Hint: Separate multiple labels with a semicolon!'
+          ui:placeholder: 'kubernetes.io/type=namespace; app.io/managed-by=org'
+  steps:
+    - id: create-kubernetes-namespace
+      name: Create kubernetes namespace
+      action: kubernetes:create-namespace
+      input:
+        namespace: ${ parameters.namespace }
+        clusterRef: ${ parameters.clusterRef }
+        url: ${ parameters.url }
+        token: ${ secrets.token }
+        skipTLSVerify: ${ parameters.skipTLSVerify }
+        caData: ${ secrets.caData }
+        labels: ${ parameters.labels }
+```
+
+
+### Supported Kubernetes custom actions in Red Hat Developer Hub
+
+Access parameter specifications and requirements for the kubernetes:create-namespace scaffolder action.
+
+In Red Hat Developer Hub, you can use custom Kubernetes actions in Scaffolder templates.
+
+Action: kubernetes:create-namespace:: Creates a namespace for the Kubernetes cluster in the Developer Hub.
+
+
+

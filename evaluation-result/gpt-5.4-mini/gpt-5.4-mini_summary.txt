@@ -1,0 +1,2625 @@
+LSC Evaluation Framework - Summary Report
+==================================================
+
+Generated: 2026-12-08 20:48:00 UTC
+Total Evaluations: 2500
+
+Overall Statistics:
+--------------------
+Pass: 1974 (79.0%)
+Fail: 526 (21.0%)
+Error: 0 (0.0%)
+Skipped: 0 (0.0%)
+
+Token Usage (Judge LLM):
+--------------------
+Input Tokens: 171,722
+Output Tokens: 21,267
+Total Tokens: 192,989
+
+Token Usage (Embeddings):
+--------------------
+Input Tokens: 0
+
+Token Usage (API Calls):
+--------------------
+Input Tokens: 0
+Output Tokens: 0
+Total Tokens: 0
+
+By Metric:
+---------
+custom:answer_correctness:
+  Pass: 362 (72.4%)
+  Fail: 138 (27.6%)
+  Error: 0 (0.0%)
+  Score Statistics:
+    Mean: 0.796
+    Median: 1.000
+    Min: 0.000, Max: 1.000
+    Std Dev: 0.303
+
+ragas:context_precision_without_reference:
+  Pass: 473 (94.6%)
+  Fail: 27 (5.4%)
+  Error: 0 (0.0%)
+  Score Statistics:
+    Mean: 0.892
+    Median: 1.000
+    Min: 0.000, Max: 1.000
+    Std Dev: 0.223
+
+ragas:context_recall:
+  Pass: 500 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+  Score Statistics:
+    Mean: 1.000
+    Median: 1.000
+    Min: 1.000, Max: 1.000
+    Std Dev: 0.000
+
+ragas:context_relevance:
+  Pass: 499 (99.8%)
+  Fail: 1 (0.2%)
+  Error: 0 (0.0%)
+  Score Statistics:
+    Mean: 0.998
+    Median: 1.000
+    Min: 0.500, Max: 1.000
+    Std Dev: 0.030
+
+ragas:faithfulness:
+  Pass: 140 (28.0%)
+  Fail: 360 (72.0%)
+  Error: 0 (0.0%)
+  Score Statistics:
+    Mean: 0.661
+    Median: 0.814
+    Min: 0.000, Max: 1.000
+    Std Dev: 0.349
+
+By Conversation:
+---------------
+authentication-112:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-113:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+authentication-114:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-117:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-118:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-141:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-176:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-177:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-22:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-23:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+authentication-233:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-253:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-26:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-27:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+authentication-28:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-286:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-29:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-3:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-31:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-32:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-33:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-34:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-341:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-36:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+authentication-374:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+authentication-375:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-39:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+authentication-44:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-458:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+authentication-459:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-46:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-47:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+authentication-471:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+authentication-48:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+authentication-49:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-50:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+authentication-51:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-53:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-56:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+authentication-57:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-119:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-137:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-181:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-182:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+catalog-183:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+catalog-184:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-185:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-194:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-195:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-196:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-197:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-198:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-199:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-200:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-201:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-21:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-292:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+catalog-300:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+catalog-35:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-354:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-357:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+catalog-358:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-359:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-360:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+catalog-363:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-366:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-37:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+catalog-371:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-373:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-377:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-378:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-379:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-38:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-382:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-40:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-41:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-411:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+catalog-42:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-424:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-425:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-429:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+catalog-43:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-444:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-445:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-446:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-447:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-455:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-460:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-463:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-466:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-467:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-469:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+catalog-470:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+catalog-52:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+catalog-54:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+catalog-79:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+ci_cd-100:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+ci_cd-11:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+ci_cd-126:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+ci_cd-242:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+ci_cd-256:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+ci_cd-257:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+ci_cd-268:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+ci_cd-376:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+ci_cd-465:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+ci_cd-73:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+ci_cd-78:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-0:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-1:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-102:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-106:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-107:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-115:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-116:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-122:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-136:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-140:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-142:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-143:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-145:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-149:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-158:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+configuration-16:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-17:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-175:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-20:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-202:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-203:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-205:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-206:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-207:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-209:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-212:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-213:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-214:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-215:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-216:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-217:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-218:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-219:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-220:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-221:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-226:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-227:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-228:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-229:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-230:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-231:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-232:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-258:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-265:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-266:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-267:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-281:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-290:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-293:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-298:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-299:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-303:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-304:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-306:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-307:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-311:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-312:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-313:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-314:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-315:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-316:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-320:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-322:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-323:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-325:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-355:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-361:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-365:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-383:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+configuration-396:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-398:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-403:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-406:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-408:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-409:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-410:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-413:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-414:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-415:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-416:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-417:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-418:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-419:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-422:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-427:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-430:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-431:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-453:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-456:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-461:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-472:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-473:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-493:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-494:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-495:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+configuration-497:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-499:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-71:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-72:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-81:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-82:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-83:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-85:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-86:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-87:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-88:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-91:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+configuration-94:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+configuration-95:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-96:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+configuration-98:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-10:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-101:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-138:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-139:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-14:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-144:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-148:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-151:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-152:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-153:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-159:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-166:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-167:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-168:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-170:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-171:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-172:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-173:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-18:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-190:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-191:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-192:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-193:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-223:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-252:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-261:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-276:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-285:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-287:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-288:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-289:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-294:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+installation-301:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+installation-400:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-402:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-404:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-432:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-438:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-474:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-475:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+installation-476:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-477:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+installation-478:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-479:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-480:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-482:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-483:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-484:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-485:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-486:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-487:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-488:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-5:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+installation-67:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-75:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-8:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-84:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+installation-89:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+installation-9:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+kubernetes-104:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+kubernetes-12:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+kubernetes-123:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+kubernetes-13:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-132:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-133:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-135:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-15:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+kubernetes-150:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-156:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-157:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+kubernetes-188:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-241:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-245:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-259:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-260:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-262:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-277:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-279:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-280:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-283:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+kubernetes-308:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-309:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-317:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-318:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-319:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+kubernetes-321:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-324:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-405:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-433:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-434:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-435:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-481:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-489:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+kubernetes-490:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-492:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-59:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-60:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-61:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-62:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+kubernetes-66:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+kubernetes-70:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+kubernetes-80:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-90:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+kubernetes-93:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+kubernetes-97:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+kubernetes-99:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-103:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-110:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-120:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-121:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-124:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-125:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-127:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-129:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-134:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-146:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-147:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-154:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-155:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-160:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+plugins-161:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-163:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-164:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-165:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-174:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+plugins-178:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-179:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-186:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-189:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-19:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-2:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-208:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-222:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-224:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-234:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-235:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-236:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-237:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-238:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-239:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-24:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-240:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-243:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-248:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-249:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-25:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-254:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+plugins-255:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-263:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-264:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-269:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-282:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-284:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-291:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-295:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-296:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-297:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-30:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-302:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-336:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-337:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-356:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-362:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-364:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-367:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-368:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-369:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-370:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-372:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-380:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-381:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-384:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-385:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-386:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-387:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-388:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-389:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-390:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-391:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+plugins-392:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-393:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-394:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-395:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-397:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-399:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-4:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-401:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-407:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-412:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-420:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-421:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-423:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-428:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-436:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-437:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-439:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-440:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-441:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-442:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-443:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-448:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-449:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-45:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-450:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-451:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-452:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-454:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-457:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-462:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-464:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-468:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-491:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-496:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-498:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-64:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-65:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+plugins-68:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+plugins-69:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+plugins-7:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+plugins-74:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-76:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+plugins-77:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-105:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-108:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-109:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-111:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-128:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-130:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-131:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-162:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+rbac-169:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-180:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-187:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-204:
+  Pass: 2 (40.0%)
+  Fail: 3 (60.0%)
+  Error: 0 (0.0%)
+
+rbac-210:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-211:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-225:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-244:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-246:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-247:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-250:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-251:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-270:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-271:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-272:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-273:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-274:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-275:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-278:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-305:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-310:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-326:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-327:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-328:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-329:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-330:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-331:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-332:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-333:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-334:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-335:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-338:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-339:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-340:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-342:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-343:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-344:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-345:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-346:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-347:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-348:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-349:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-350:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-351:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-352:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-353:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-426:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+rbac-55:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-58:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-6:
+  Pass: 3 (60.0%)
+  Fail: 2 (40.0%)
+  Error: 0 (0.0%)
+
+rbac-63:
+  Pass: 5 (100.0%)
+  Fail: 0 (0.0%)
+  Error: 0 (0.0%)
+
+rbac-92:
+  Pass: 4 (80.0%)
+  Fail: 1 (20.0%)
+  Error: 0 (0.0%)
+
+By Tag:
+------
+eval:
+  Pass: 1974 (79.0%)
+  Fail: 526 (21.0%)
+  Error: 0 (0.0%)
+  Score Statistics:
+    Mean: 0.869
+    Median: 1.000
+    Min: 0.000, Max: 1.000
+    Std Dev: 0.263
+
+Configuration Parameters:
+-------------------------
+
+Core:
+  Max Threads: 50
+  Fail On Invalid Data: True
+  Skip On Failure: False
+  Cache Enabled: True
+  Cache Base Dir: .caches
+
+Llm Pool:
+  Defaults: {'cache_enabled': True, 'cache_dir': '.caches/llm_cache', 'timeout': 300, 'num_retries': 3, 'parameters': {'temperature': 0.0, 'max_completion_tokens': 16384}}
+  Models: {'judge_gemini_3_8_flash': {'description': None, 'provider': 'gemini', 'model': 'gemini-3.8-flash', 'ssl_verify': None, 'ssl_cert_file': None, 'api_base': None, 'api_key_path': None, 'parameters': {'temperature': None, 'max_completion_tokens': 65536}, 'timeout': None}, 'judge_gpt_5_4_mini': {'description': None, 'provider': 'openai', 'model': 'gpt-5.4-mini', 'ssl_verify': None, 'ssl_cert_file': None, 'api_base': None, 'api_key_path': None, 'parameters': {'temperature': None, 'max_completion_tokens': None}, 'timeout': None}}
+
+Judge Panel:
+  Judges: judge_gemini_3_8_flash, judge_gpt_5_4_mini
+  Enabled Metrics: None
+  Aggregation Strategy: max
+
+Embedding:
+  Provider: huggingface
+  Model: sentence-transformers/all-mpnet-base-v2
+  Provider Kwargs: {'model_kwargs': {'device': 'cpu'}}
+  Cache Enabled: True
+
+Agents:
+  Enabled: False
+  Default: {'agent': ['ls_api'], 'agent_config': {'timeout': 300, 'num_retries': 3}, 'repeat': 1, 'parallel': False}
+  Agents: {'ls_api': {'description': 'Local Lightspeed API for development testing', 'trace_source': None, 'api_base': 'http://localhost:8080', 'version': 'v1', 'endpoint_type': 'streaming', 'timeout': 600, 'provider': 'openai', 'model': 'gpt-4o-mini', 'no_tools': None, 'system_prompt': None, 'extra_request_params': None, 'cache_dir': '.caches/agent/ls_api', 'cache_enabled': True, 'num_retries': 3, 'type': 'http_api', 'mcp_headers': {'enabled': False, 'servers': {'filesystem-tools': {'env_var': 'API_KEY', 'header_name': None}}}}}
+

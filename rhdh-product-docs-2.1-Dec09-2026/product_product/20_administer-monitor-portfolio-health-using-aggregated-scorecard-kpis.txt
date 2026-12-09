@@ -1,0 +1,988 @@
+# Administer
+
+## Monitor portfolio health using aggregated Scorecard KPIs
+
+### Monitor portfolio health using aggregated Scorecard KPIs
+
+Track compliance trends across your entire software portfolio by using aggregated Scorecard KPIs. Aggregated views surface systemic issues that individual component scores cannot reveal, enabling data-driven prioritization of remediation work.
+
+### Monitor collective health
+
+#### Monitor collective health
+
+View aggregated compliance metrics across all components owned by your team or organization. Collective health monitoring identifies portfolio-wide trends that require coordinated remediation.
+
+#### Monitor portfolio health with aggregated KPIs
+
+Use aggregated Key Performance Indicators (KPIs) to identify high-level health trends and technical risks across your portfolio. By consolidating metrics from multiple entities in the Software Catalog, you can assess the health of your entire team from a single dashboard.
+
+To maintain RHDH performance, the Scorecard plugin fetches data from external sources on schedule and saves them to a database. Although the backend calculates KPIs in real time using this stored data, the synchronization of metrics for each entity occurs hourly by default. You have the option to customize the refresh schedule to balance your requirement for current data with the system processing load.
+
+The aggregation endpoint (/metrics/:metricId/catalog/aggregations) summarizes metrics based on entity ownership. By default, the plugin only considers direct ownership, which includes the following entities:
+
+* Entities you own directly.
+* Entities owned by groups where you are a direct member.
+
+The plug-in does not traverse nested group hierarchies unless you enable transitive parent group ownership. For more information, see Additional resources.
+
+The plugin supports two categories of aggregation types: grouped types (statusGrouped and weightedStatusScore) that summarize entities by threshold status, and scalar types (sum, average, max, min, and count) that roll up a single numeric metric across entities. For a full comparison of supported types, see Additional resources.
+
+
+[IMPORTANT]
+----
+The average tracking type that calculates a weighted portfolio score was renamed to weightedStatusScore. If your app-config.yaml file still uses type: average for this purpose, update it to type: weightedStatusScore. Otherwise, the backend does not fail startup: it silently falls back to the new scalar average type, which calculates the numeric mean of the metric instead of the weighted portfolio score, changing the value shown on the homepage card without any warning.
+----
+
+##### Additional resources
+
+* Scorecard card configuration parameters
+* Enabling transitive parent group ownership
+
+#### Aggregated KPIs in the scorecard
+
+Monitor the technical health and regulatory compliance of your infrastructure by using aggregated Key Performance Indicators (KPIs). These KPIs summarize complex data from multiple entities into a high-level overview, allowing you to identify system risks quickly.
+
+Aggregated KPIs allow engineering and product managers to monitor the collective status of all entities the viewer owns in the Software Catalog. Instead of manually inspecting individual service scorecards, managers can use these metrics to identify broad trends or risks within their portfolio.
+
+Aggregated metrics rely on the owner field defined in the Software Catalog entities to determine which data points to include. The scorecard plugin performs scheduled batch processing to calculate these values; therefore, aggregated data is not updated in real-time.
+
+You choose an aggregation type for each KPI based on the insight you need, from simple counts and scalar rollups to weighted portfolio scores. For the full list of supported types and their configuration options, see Additional resources.
+
+##### Additional resources
+
+* Scorecard card configuration parameters
+
+### Configure aggregated Scorecard KPIs
+
+#### Configure aggregated Scorecard KPIs
+
+Configure home page cards, scheduling intervals, and retention policies for aggregated Scorecard KPIs. Aggregation settings control how frequently metrics refresh, how long historical data persists, and where summary dashboards appear.
+
+#### Aggregated KPIs in the scorecard
+
+Monitor the technical health and regulatory compliance of your infrastructure by using aggregated Key Performance Indicators (KPIs). These KPIs summarize complex data from multiple entities into a high-level overview, allowing you to identify system risks quickly.
+
+Aggregated KPIs allow engineering and product managers to monitor the collective status of all entities the viewer owns in the Software Catalog. Instead of manually inspecting individual service scorecards, managers can use these metrics to identify broad trends or risks within their portfolio.
+
+Aggregated metrics rely on the owner field defined in the Software Catalog entities to determine which data points to include. The scorecard plugin performs scheduled batch processing to calculate these values; therefore, aggregated data is not updated in real-time.
+
+You choose an aggregation type for each KPI based on the insight you need, from simple counts and scalar rollups to weighted portfolio scores. For the full list of supported types and their configuration options, see Additional resources.
+
+##### Additional resources
+
+* Scorecard card configuration parameters
+
+#### Configure a default Scorecard aggregation card
+
+Add a standard Scorecard summary card to your homepage by using a metric ID directly as its aggregation ID.
+
+* The Scorecard plugin is installed and configured in your Red Hat Developer Hub instance.
+* You have administrator permissions to update application configuration files.
+
+1. Open your app-config.yaml file.
+2. In the app.extensions section, define the aggregation card under the widgetLayout section of the dynamic home page layout, and set the aggregationId property to a metric ID, such as github.openPRs:
+
+```yaml
+app:
+  extensions:
+    - page:home: false
+    - page:homepage:
+        config:
+          path: /
+          title: Home
+    - api:home/visits: true
+    - app-root-element:home/visit-listener: true
+    - home-page-layout:homepage/dynamic-homepage-layout:
+        config:
+          customizable: false
+          widgetLayout:
+            scorecard-aggregated-card:
+              - id: ScorecardGithubOpenPRs
+                props:
+                  aggregationId: github.openPRs
+                priority: 410
+                breakpoints:
+                  xl: { w: 4, h: 6, x: 0, y: 0 }
+                  lg: { w: 4, h: 6, x: 0, y: 0 }
+                  md: { w: 6, h: 6, x: 0, y: 0 }
+                  sm: { w: 6, h: 6, x: 0, y: 0 }
+                  xs: { w: 12, h: 6, x: 0, y: 0 }
+                  xxs: { w: 12, h: 6, x: 0, y: 0 }
+```
+
+
+where:
+id:: A unique custom card name in upper camel case, for example ScorecardGithubOpenPRs.
+props.aggregationId:: A metric ID used by the card, for example github.openPRs. For the list of metric IDs, see Available Scorecard metric providers and metric IDs.
+priority and breakpoints:: Control the card's ordering and responsive placement in the layout. For more information, see Scorecard card configuration parameters.
+3. Register the aggregation card in the homepage.defaultWidgets section:
+
+```yaml
+homepage:
+  defaultWidgets:
+    - id: rhdh-onboarding-section
+      ref: rhdh-onboarding-section
+      props:
+        title: Onboarding section
+    - id: rhdh-entity-section
+      ref: rhdh-entity-section
+      props:
+        title: Entity section
+    - id: rhdh-template-section
+      ref: rhdh-template-section
+      props:
+        title: Template section
+    - id: scorecard-aggregated-card
+      ref: scorecard-aggregated-card
+```
+
+4. Save the modified configuration file and restart your Red Hat Developer Hub instance.
+
+1. Access your Developer Hub homepage interface.
+2. Verify that the Scorecard aggregation card displays data for the configured metric ID.
+
+#### Configure aggregated KPIs for the scorecard
+
+Define aggregated key performance indicators (KPIs) in your configuration to create a consolidated view of team or group health. By aggregating KPIs, you can summarize technical metrics into high-level insights for management and stakeholders.
+
+* The scorecard plugin is installed and configured in your Red Hat Developer Hub instance.
+* You have identified the metricId you want to aggregate.
+
+1. Open your app-config.yaml file.
+2. Go to the scorecard section and add an aggregationKPIs block.
+3. Update the configuration to create a homepage card that summarizes a specific metric for a team portfolio. The following example adds a Jira open issues card that groups counts by threshold status for the entities that the signed-in user owns:
+
+```yaml
+scorecard:
+  aggregationKPIs:
+    openIssuesKpi:
+      title: 'Jira open issues KPI'
+      description: 'Open issues across entities you own, grouped by status.'
+      type: statusGrouped
+      metricId: jira.openIssues
+```
+
+
+where:
+scorecard.aggregationKPIs:: Map of KPI keys to KPI definitions. Each key is an aggregation ID. For example openIssuesKpi.
+title:: Title shown for the KPI.
+description:: Short description of the KPI.
+type:: Aggregation strategy. Use statusGrouped for counts per threshold status, weightedStatusScore for a weighted portfolio score, or one of the scalar types (sum, average, max, min, count) to roll up a single numeric metric.
+metricId:: Metric provider ID. For example jira.openIssues, github.openPRs.
+
+This procedure uses the statusGrouped type. For the weightedStatusScore type, see Configure an aggregation card with a weighted status score tracking type. For scalar types, see Configure an aggregation card with a scalar tracking type.
+4. To display aggregated KPIs on the Home page, configure a Scorecard aggregation card. For more information, see Configure Scorecard cards on the homepage.
+5. Save the configuration and restart your Red Hat Developer Hub instance.
+
+1. Go to the Developer Hub homepage.
+2. Verify that the new aggregated card is displayed with the defined name and calculated value.
+
+#### Configure an aggregation card with a status-grouped tracking type
+
+Configure a scorecard aggregation card to count entities based on status thresholds.
+
+The following steps configure the card on a read-only home page. On a customizable home page, you do not define a widgetLayout section; instead, you add the card from the user interface and set its aggregation ID. For more information, see Configure on a customizable home page.
+
+* The scorecard plugin is installed and configured in your Red Hat Developer Hub instance.
+* You configured the dynamic home page layout and registered the aggregated Scorecard card in the homepage.defaultWidgets section. For more information, see Configure a default scorecard aggregation card.
+
+1. Open your app-config.yaml file.
+2. Go to the scorecard section and define your backend key performance indicator (KPI) map within an aggregationKPIs block, setting the tracking type to statusGrouped:
+
+```yaml
+scorecard:
+  aggregationKPIs:
+    teamAlphaBugs:
+      title: "Team Alpha Bug KPI"
+      description: "Portfolio bug counts grouped by status threshold"
+      type: statusGrouped
+      metricId: jira.openIssues
+```
+
+3. In the app.extensions section, reference your custom aggregation ID in the aggregationId property of the aggregation card under the widgetLayout section of the dynamic home page layout:
+
+```yaml
+app:
+  extensions:
+    - home-page-layout:homepage/dynamic-homepage-layout:
+        config:
+          customizable: false
+          widgetLayout:
+            scorecard-aggregated-card:
+              - id: ScorecardTeamAlphaBugs
+                props:
+                  aggregationId: teamAlphaBugs
+                priority: 410
+                breakpoints:
+                  xl: { w: 4, h: 6, x: 0, y: 0 }
+                  lg: { w: 4, h: 6, x: 0, y: 0 }
+                  md: { w: 6, h: 6, x: 0, y: 0 }
+                  sm: { w: 6, h: 6, x: 0, y: 0 }
+                  xs: { w: 12, h: 6, x: 0, y: 0 }
+                  xxs: { w: 12, h: 6, x: 0, y: 0 }
+```
+
+4. Save the modified configuration file and restart your Red Hat Developer Hub instance.
+
+1. Access your Developer Hub homepage interface.
+2. Verify that the status-grouped scorecard summary card displays with your defined title and calculations.
+
+#### Configure an aggregation card with a weighted status score tracking type
+
+Configure a scorecard aggregation card to calculate a single weighted portfolio score across multiple components.
+
+The following steps configure the card on a read-only home page. On a customizable home page, you do not define a widgetLayout section; instead, you add the card from the user interface and set its aggregation ID. For more information, see Configure on a customizable home page.
+
+
+[IMPORTANT]
+----
+This tracking type was previously named average. If your app-config.yaml file still uses type: average for a weighted portfolio score, update it to type: weightedStatusScore. Otherwise, the backend does not fail startup: it silently falls back to the new scalar average type, which calculates the numeric mean of the metric instead of the weighted portfolio score, changing the value shown on the homepage card without any warning. For more information, see Configure an aggregation card with a scalar tracking type.
+----
+
+* The scorecard plugin is installed and configured in your Red Hat Developer Hub instance.
+* You configured the dynamic home page layout and registered the aggregated Scorecard card in the homepage.defaultWidgets section. For more information, see Configure a default scorecard aggregation card.
+
+1. Open your app-config.yaml file.
+2. Go to the scorecard section and define your backend key performance indicator (KPI) map within an aggregationKPIs block, setting the tracking type to weightedStatusScore.
+3. Add the required statusScores map to bind numeric weights to your status rules:
+
+```yaml
+scorecard:
+  aggregationKPIs:
+    portfolioAverageHealth:
+      title: "Portfolio Health KPI"
+      description: "Weighted average score across portfolio components"
+      type: weightedStatusScore
+      metricId: github.openPRs
+      options:
+        statusScores:
+          success: 100
+          warning: 50
+          error: 0
+```
+
+4. Optional: To override the built-in system defaults, add custom threshold parameters by using a continuous number range without gaps, evaluated on a scale of 0 to 100:
+
+```yaml
+options:
+  statusScores:
+    success: 100
+    warning: 50
+    error: 0
+  thresholds:
+    rules:
+    - key: success
+      expression: '>=80'
+      color: '#6bb300'
+    - key: warning
+      expression: '51-80'
+      color: 'rgb(224, 189, 108)'
+    - key: error
+      expression: '<51'
+      color: '#be1ec7'
+    - key: critical
+      expression: '<10'
+      color: '#ff0000'
+```
+
+5. In the app.extensions section, reference your weighted status score aggregation ID in the aggregationId property of the aggregation card under the widgetLayout section of the dynamic home page layout:
+
+```yaml
+app:
+  extensions:
+    - home-page-layout:homepage/dynamic-homepage-layout:
+        config:
+          customizable: false
+          widgetLayout:
+            scorecard-aggregated-card:
+              - id: ScorecardPortfolioAverageHealth
+                props:
+                  aggregationId: portfolioAverageHealth
+                priority: 410
+                breakpoints:
+                  xl: { w: 4, h: 6, x: 0, y: 0 }
+                  lg: { w: 4, h: 6, x: 0, y: 0 }
+                  md: { w: 6, h: 6, x: 0, y: 0 }
+                  sm: { w: 6, h: 6, x: 0, y: 0 }
+                  xs: { w: 12, h: 6, x: 0, y: 0 }
+                  xxs: { w: 12, h: 6, x: 0, y: 0 }
+```
+
+6. Save the modified configuration file and restart your Red Hat Developer Hub instance.
+
+1. Access your Developer Hub homepage interface.
+2. Verify that the weighted status score scorecard summary card displays with your custom scores and thresholds.
+
+#### Configure an aggregation card with a scalar tracking type
+
+Configure a scorecard aggregation card to roll up a single numeric metric across your owned entities by using a scalar tracking type: sum, average, max, min, or count.
+
+The following steps configure the card on a read-only home page. On a customizable home page, you do not define a widgetLayout section; instead, you add the card from the user interface and set its aggregation ID. For more information, see Configure on a customizable home page.
+
+* The scorecard plugin is installed and configured in your Red Hat Developer Hub instance.
+* The metric that you want to aggregate returns a number value.
+* You configured the dynamic home page layout and registered the aggregated Scorecard card in the homepage.defaultWidgets section. For more information, see Configure a default scorecard aggregation card.
+
+1. Open your app-config.yaml file.
+2. Go to the scorecard section and define your backend key performance indicator (KPI) map within an aggregationKPIs block, setting the tracking type to a scalar value. The following example sums a metric across entities in the error status and averages another metric:
+
+```yaml
+scorecard:
+  aggregationKPIs:
+    totalCriticalPRs:
+      title: "Total Critical PRs"
+      description: "Sum of open PRs for entities in error status"
+      type: sum
+      metricId: github.openPRs
+      filter:
+        status: error
+    avgOpenIssues:
+      title: "Average Open Issues"
+      description: "Mean open issues count per entity"
+      type: average
+      metricId: jira.openIssues
+```
+
+
+where:
+type:: One of sum (total), average (mean), max (highest value), min (lowest value), or count (number of entities with a stored value).
+filter.status:: Optional. Restricts the calculation to entities whose latest threshold evaluation matches the given status key (for example error). Only applies to scalar types.
+3. Optional: Add custom thresholds to classify the aggregated scalar output, using the same rule syntax as metric thresholds:
+
+```yaml
+scorecard:
+  aggregationKPIs:
+    totalCriticalPRs:
+      title: "Total Critical PRs"
+      description: "Sum of open PRs for entities in error status"
+      type: sum
+      metricId: github.openPRs
+      filter:
+        status: error
+      options:
+        thresholds:
+          rules:
+            - key: success
+              expression: '<30'
+              color: '#6bb300'
+            - key: warning
+              expression: '30-80'
+              color: 'rgb(224, 189, 108)'
+            - key: error
+              expression: '>80'
+              color: '#be1ec7'
+```
+
+4. In the app.extensions section, reference your scalar tracking aggregation ID in the aggregationId property of the aggregation card under the widgetLayout section of the dynamic home page layout:
+
+```yaml
+app:
+  extensions:
+    - home-page-layout:homepage/dynamic-homepage-layout:
+        config:
+          customizable: false
+          widgetLayout:
+            scorecard-aggregated-card:
+              - id: ScorecardTotalCriticalPRs
+                props:
+                  aggregationId: totalCriticalPRs
+                priority: 410
+                breakpoints:
+                  xl: { w: 4, h: 6, x: 0, y: 0 }
+                  lg: { w: 4, h: 6, x: 0, y: 0 }
+                  md: { w: 6, h: 6, x: 0, y: 0 }
+                  sm: { w: 6, h: 6, x: 0, y: 0 }
+                  xs: { w: 12, h: 6, x: 0, y: 0 }
+                  xxs: { w: 12, h: 6, x: 0, y: 0 }
+```
+
+5. Save the modified configuration file and restart your Red Hat Developer Hub instance.
+
+1. Access your Developer Hub homepage interface.
+2. Verify that the scalar scorecard summary card displays the calculated value for your chosen tracking type.
+
+#### Configure portfolio health
+
+##### Configure portfolio health
+
+Add portfolio health cards to the Red Hat Developer Hub home page to display aggregated compliance summaries. Card placement depends on whether you use a customizable or read-only home page layout.
+
+##### Configure on a customizable home page
+
+You can add the aggregated Scorecard widget to a customizable RHDH home page to monitor the collective technical health of your portfolio.
+
+* You established owner group relationships in the Software Catalog.
+* You have configured a Scorecard metric provider and the integration it requires (for example, GitHub or Jira).
+* You have the scorecard.metric.read permission.
+* You have added a custom Developer Hub application configuration.
+
+1. Enable the Scorecard front-end, backend, and a metric provider module in your dynamic-plugins.yaml file. Ensure that the file includes dynamic-plugins.default.yaml. The following example uses the GitHub provider; use the module for your configured provider if it is different:
+
+```yaml
+includes:
+  - dynamic-plugins.default.yaml
+
+plugins:
+  - package: ref://red-hat-developer-hub-backstage-plugin-scorecard
+    enabled: true
+  - package: ref://red-hat-developer-hub-backstage-plugin-scorecard-backend
+    enabled: true
+  - package: ref://red-hat-developer-hub-backstage-plugin-scorecard-backend-module-github
+    enabled: true
+```
+
+
+The Homepage plugin is preinstalled and enabled by default. For more information, see Customizing Red Hat Developer Hub.
+2. Open your RHDH app-config.yaml file. For more information, see Configuring Red Hat Developer Hub.
+3. In the app.extensions section, configure the dynamic home page as customizable by setting customizable: true:
+
+```yaml
+app:
+  extensions:
+    - page:home: false
+    - page:homepage:
+        config:
+          path: /
+          title: Home
+    - api:home/visits: true
+    - app-root-element:home/visit-listener: true
+    - home-page-layout:homepage/dynamic-homepage-layout:
+        config:
+          customizable: true
+```
+
+4. Register the aggregated Scorecard card in the homepage.defaultWidgets section:
+
+```yaml
+homepage:
+  defaultWidgets:
+    - id: rhdh-onboarding-section
+      ref: rhdh-onboarding-section
+      props:
+        title: Onboarding section
+    - id: rhdh-entity-section
+      ref: rhdh-entity-section
+      props:
+        title: Entity section
+    - id: rhdh-template-section
+      ref: rhdh-template-section
+      props:
+        title: Template section
+    - id: scorecard-aggregated-card
+      ref: scorecard-aggregated-card
+```
+
+5. Save the modified configuration file and restart your Red Hat Developer Hub instance.
+
+[NOTE]
+----
+On a customizable home page, the default aggregated Scorecard card first displays an error because no aggregation ID is specified. You provide the aggregation ID from the user interface in the following steps.
+----
+6. Log in to the RHDH application.
+7. Enter the Edit mode on the home page.
+8. On the aggregated Scorecard card, click Edit, and then click Settings.
+9. In the aggregationId field, enter a valid aggregation ID. The aggregation ID is either a metric ID, for example github.openPRs or jira.openIssues, or the key of a custom scorecard.aggregationKPIs entry. For the list of metric IDs, see Available Scorecard metric providers and metric IDs. To define a custom aggregation ID, see Configure aggregated KPIs for the Scorecard.
+10. Drag the card to your preferred layout position.
+11. Click Save.
+
+[NOTE]
+----
+To add another aggregated Scorecard widget, enter Edit mode again, click Add widget, click Settings, and then enter a valid aggregation ID.
+----
+
+1. Log in to RHDH.
+2. On the Home page, verify that the aggregated Scorecard widgets are displayed.
+3. Confirm that the displayed key performance indicators (KPIs) reflect the status of your owned components, systems, and resources.
+
+##### Configure on a read-only home page
+
+You can add the aggregated Scorecard widget to a read-only RHDH home page to monitor the collective technical health of your portfolio.
+
+* You established owner group relationships in the Software Catalog.
+* You have configured a Scorecard metric provider and the integration it requires (for example, GitHub or Jira).
+* You have the scorecard.metric.read permission.
+* You have added a custom Developer Hub application configuration.
+
+1. Open your RHDH app-config.yaml file. For more information, see Configuring Red Hat Developer Hub.
+2. Enable the Scorecard front-end, backend, and a metric provider module in your dynamic-plugins.yaml file. Ensure that the file includes dynamic-plugins.default.yaml. The following example uses the GitHub provider; use the module for your configured provider if it is different:
+
+```yaml
+includes:
+  - dynamic-plugins.default.yaml
+
+plugins:
+  - package: ref://red-hat-developer-hub-backstage-plugin-scorecard
+    enabled: true
+  - package: ref://red-hat-developer-hub-backstage-plugin-scorecard-backend
+    enabled: true
+  - package: ref://red-hat-developer-hub-backstage-plugin-scorecard-backend-module-github
+    enabled: true
+```
+
+
+The Homepage plugin is preinstalled and enabled by default.
+3. In the app.extensions section, configure the dynamic home page as read-only by setting customizable: false, and define each aggregated Scorecard card under the widgetLayout section:
+
+```yaml
+app:
+  extensions:
+    - page:home: false
+    - page:homepage:
+        config:
+          path: /
+          title: Home
+    - api:home/visits: true
+    - app-root-element:home/visit-listener: true
+    - home-page-layout:homepage/dynamic-homepage-layout:
+        config:
+          customizable: false
+          widgetLayout:
+            scorecard-aggregated-card:
+              - id: ScorecardGithubOpenPRs
+                props:
+                  aggregationId: github.openPRs
+                priority: 410
+                breakpoints:
+                  xl: { w: 4, h: 6, x: 0, y: 0 }
+                  lg: { w: 4, h: 6, x: 0, y: 0 }
+                  md: { w: 6, h: 6, x: 0, y: 0 }
+                  sm: { w: 6, h: 6, x: 0, y: 0 }
+                  xs: { w: 12, h: 6, x: 0, y: 0 }
+                  xxs: { w: 12, h: 6, x: 0, y: 0 }
+              - id: ScorecardJiraOpenIssues
+                props:
+                  aggregationId: jira.openIssues
+                priority: 410
+                breakpoints:
+                  xl: { w: 4, h: 6, x: 0, y: 0 }
+                  lg: { w: 4, h: 6, x: 0, y: 0 }
+                  md: { w: 6, h: 6, x: 0, y: 0 }
+                  sm: { w: 6, h: 6, x: 0, y: 0 }
+                  xs: { w: 12, h: 6, x: 0, y: 0 }
+                  xxs: { w: 12, h: 6, x: 0, y: 0 }
+```
+
+
+where:
+id:: A custom unique card name in upper camel case, for example ScorecardGithubOpenPRs or ScorecardJiraOpenIssues.
+props.aggregationId:: A metric ID, for example github.openPRs or jira.openIssues, or the key of a custom scorecard.aggregationKPIs entry. For the list of metric IDs, see Available Scorecard metric providers and metric IDs. To define a custom aggregation ID, see Configure aggregated KPIs for the Scorecard.
+
+To display more than one card, add further entries to the scorecard-aggregated-card list, as shown in the preceding example.
+4. Register the aggregated Scorecard card in the homepage.defaultWidgets section:
+
+```yaml
+homepage:
+  defaultWidgets:
+    - id: rhdh-onboarding-section
+      ref: rhdh-onboarding-section
+      props:
+        title: Onboarding section
+    - id: rhdh-entity-section
+      ref: rhdh-entity-section
+      props:
+        title: Entity section
+    - id: rhdh-template-section
+      ref: rhdh-template-section
+      props:
+        title: Template section
+    - id: scorecard-aggregated-card
+      ref: scorecard-aggregated-card
+```
+
+5. Save the modified configuration file and restart your Red Hat Developer Hub instance.
+
+[NOTE]
+----
+The aggregated Scorecard widget automatically calculates and displays aggregations for the entities you own. You do not have to manually configure filters or specify target owner groups in the widget settings.
+----
+
+1. Log in to RHDH.
+2. On the Home page, verify that the aggregated Scorecard widgets are displayed.
+3. Confirm that the displayed key performance indicators (KPIs) reflect the status of your owned components, systems, and resources.
+
+##### Configure a default Scorecard aggregation card
+
+Add a standard Scorecard summary card to your homepage by using a metric ID directly as its aggregation ID.
+
+* The Scorecard plugin is installed and configured in your Red Hat Developer Hub instance.
+* You have administrator permissions to update application configuration files.
+
+1. Open your app-config.yaml file.
+2. In the app.extensions section, define the aggregation card under the widgetLayout section of the dynamic home page layout, and set the aggregationId property to a metric ID, such as github.openPRs:
+
+```yaml
+app:
+  extensions:
+    - page:home: false
+    - page:homepage:
+        config:
+          path: /
+          title: Home
+    - api:home/visits: true
+    - app-root-element:home/visit-listener: true
+    - home-page-layout:homepage/dynamic-homepage-layout:
+        config:
+          customizable: false
+          widgetLayout:
+            scorecard-aggregated-card:
+              - id: ScorecardGithubOpenPRs
+                props:
+                  aggregationId: github.openPRs
+                priority: 410
+                breakpoints:
+                  xl: { w: 4, h: 6, x: 0, y: 0 }
+                  lg: { w: 4, h: 6, x: 0, y: 0 }
+                  md: { w: 6, h: 6, x: 0, y: 0 }
+                  sm: { w: 6, h: 6, x: 0, y: 0 }
+                  xs: { w: 12, h: 6, x: 0, y: 0 }
+                  xxs: { w: 12, h: 6, x: 0, y: 0 }
+```
+
+
+where:
+id:: A unique custom card name in upper camel case, for example ScorecardGithubOpenPRs.
+props.aggregationId:: A metric ID used by the card, for example github.openPRs. For the list of metric IDs, see Available Scorecard metric providers and metric IDs.
+priority and breakpoints:: Control the card's ordering and responsive placement in the layout. For more information, see Scorecard card configuration parameters.
+3. Register the aggregation card in the homepage.defaultWidgets section:
+
+```yaml
+homepage:
+  defaultWidgets:
+    - id: rhdh-onboarding-section
+      ref: rhdh-onboarding-section
+      props:
+        title: Onboarding section
+    - id: rhdh-entity-section
+      ref: rhdh-entity-section
+      props:
+        title: Entity section
+    - id: rhdh-template-section
+      ref: rhdh-template-section
+      props:
+        title: Template section
+    - id: scorecard-aggregated-card
+      ref: scorecard-aggregated-card
+```
+
+4. Save the modified configuration file and restart your Red Hat Developer Hub instance.
+
+1. Access your Developer Hub homepage interface.
+2. Verify that the Scorecard aggregation card displays data for the configured metric ID.
+
+#### Schedule metrics
+
+To balance data freshness with system performance and API rate limits, you can customize the collection frequency for Scorecard metrics. Scorecard uses the Backstage built-in scheduler service. The default refresh frequency is hourly, but you can adjust it for each metric.
+
+* You have added a custom Developer Hub application configuration.
+* You have identified the datasourceId and metricName for the provider you want to configure.
+
+1. Open your RHDH app-config.yaml file.
+2. Navigate to the scorecard.metricProviders section.
+3. Add a schedule configuration for your specific data source and metric using the following structure:
+
+```yaml
+scorecard:
+  metricProviders:
+    my_datasource:
+      example_metric:
+        schedule:
+          frequency:
+            cron: '0 6 * * *'
+          timeout:
+            minutes: 5
+          initialDelay:
+            minutes: 1
+```
+
+4. Define the schedule parameters based on the Backstage SchedulerServiceTaskScheduleDefinitionConfig schema.
+5. Save the file.
+6. Restart the RHDH backend to apply the changes.
+
+[IMPORTANT]
+----
+Constraints: You must make sure the configured frequency does not exceed the API rate limits of your metric provider.
+----
+
+1. Review the backend logs to make sure the task is scheduled without errors.
+2. Verify that new metric data appears in the database according to the defined interval.
+
+#### Adjust metric retention
+
+To manage storage capacity and comply with data retention policies, adjust the number of days the Scorecard plugin retains metric data to align with your organization&#8217;s policies. By default, the system retains metrics for 365 days.
+
+* You have added a custom Developer Hub application configuration.
+
+1. Open your RHDH app-config.yaml file.
+2. In the scorecard section, add or update the dataRetentionDays parameter with the desired number of days:
+
+```yaml
+scorecard:
+  dataRetentionDays: 12
+```
+
+3. Save the file.
+4. Restart the RHDH backend to apply the changes.
+
+1. Review the backend logs during the next scheduled cleanup cycle to make sure the job runs without errors.
+2. Query the database to confirm that records older than your specified limit are removed.
+
+#### Establish ownership in the software catalog
+
+To enable automatic metric aggregation in the Scorecard plugin, you must establish ownership relationships between users, groups, and components in the Software Catalog. The Scorecard plugin uses these definitions to calculate health trends based on who owns the entities.
+
+When you implement the following examples, you must replace the placeholder values with your specific project details.
+
+Group entity:: The Group entity defines a team within a specific namespace.
+
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: _<example_team>_
+  namespace: _<your_namespace>_
+spec:
+  type: team
+  children: [user:_<your_namespace>_/userName]
+```
+
+
+User entity:: The User entity defines an individual and establishes their team membership by using the memberOf field.
+
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: userName
+  title: Example User
+spec:
+  profile:
+    displayName: Example User
+  memberOf: [group:_<your_namespace>_/example-team]
+```
+
+
+Component entities:: The Component specification defines the owner to include the component in a user's or team's aggregated metrics.
+
+
+```yaml
+# Example of user ownership
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: _<user_owned_service>_
+  annotations:
+    github.com/_<your_project_name>_: example-org/example-repository
+    jira/project-key: ET
+spec:
+  type: service
+  owner: user:_<your_namespace>_/userName
+  lifecycle: production
+```
+
+
+
+```yaml
+# Example of group ownership
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: _<group_owned_service>_
+  annotations:
+    github.com/_<your_project_name>_: example-org/example-repository
+    jira/project-key: ET
+spec:
+  type: service
+  owner: group:_<your_namespace>_/_<example_team>_
+  lifecycle: production
+```
+
+
+#### View aggregated metrics for owned entities
+
+View aggregated metrics for your owned entities in RHDH to monitor the collective health of your software portfolio. The Scorecard plugin consolidates these metrics based on your ownership definitions in the Software Catalog.
+
+* (To view aggregated KPIs) You have established owner group relationships in the Software Catalog.
+* You have added a custom Developer Hub application configuration.
+* You have the catalog.entity.read permission for the entities included in the aggregation.
+* You have the scorecard.metric.read permission to view aggregated metrics on the home page.
+
+1. Navigate to your RHDH home page.
+2. Locate the Scorecard dashboard to view the aggregated metrics for your owned entities.
+3. Optional: To include entities from a nested group hierarchy in the aggregation, you must enable transitive parent group ownership.
+
+* Confirm that the displayed Key Performance Indicators (KPIs) reflect the status of all components, systems, and resources defined under your ownership in the Software Catalog.
+
+#### Scorecard card configuration parameters
+
+Parameters in your application configuration file for managing homepage cards and portfolio data logic.
+
+##### Homepage card properties
+
+Properties of the aggregated Scorecard card in the widgetLayout section of the dynamic home page layout in your app-config.yaml file.
+
+
+
+##### Application configuration properties (scorecard.aggregationKPIs)
+
+
+
+##### Supported aggregation types
+
+
+
+
+[IMPORTANT]
+----
+The weightedStatusScore type was previously named average. Deployments with type: average configured for a weighted portfolio score must update to type: weightedStatusScore. Otherwise, the backend does not fail startup: it silently falls back to the scalar average type described in this table, which calculates the numeric mean of the metric instead of the weighted portfolio score, changing the value shown on the homepage card without any warning.
+----
+
+##### Options parameters for the weightedStatusScore tracking type
+
+options.statusScores:: Map of threshold status rule keys (success, warning, error) to numeric weight integers. This parameter is required for the weightedStatusScore type and must be non-empty; missing or empty maps cause application startup failures.
+options.thresholds:: Optional numeric value array tracking custom status levels evaluated against the weighted score output value on a scale from 0 to 100 with one decimal place. If omitted, the system falls back to default values: less than 30 indicates an error, 30 to 79 indicates a warning, and 80 or higher indicates a success. Custom configurations must provide full real-line range coverage with no numeric gaps.
+
+##### Options parameters for scalar tracking types
+
+filter.status:: Optional. Threshold status key (case-sensitive) that must match a threshold rule for metricId. Only the latest entities with that status contribute to the aggregated value.
+options.thresholds:: Optional. Classifies the aggregated scalar output using the same threshold rule syntax as metric thresholds. If omitted, the aggregated value is returned without a status classification.
+
+### Identify services impacting team compliance KPIs
+
+#### Identify services impacting team compliance KPIs
+
+Query the Scorecard REST API to retrieve metric data and identify which services drive down team compliance scores. Programmatic access enables integration with external dashboards, alerting systems, and automated remediation workflows.
+
+#### View detailed metrics from aggregated scorecard KPIs
+
+Configure the Red Hat Developer Hub Scorecard plugin to enable drill-down capabilities. You can then investigate the specific catalog entities and metrics that contribute to aggregated key performance indicator (KPI) scores, helping to identify and troubleshoot failing applications across a portfolio.
+
+* You have installed Red Hat Developer Hub.
+* You have configured at least one Scorecard metric provider, such as GitHub or Jira.
+* You have configured aggregated KPIs.
+
+1. Define the metric ID for drill-down in your app-config.yaml file.
+
+Drill-downs are metric-scoped. Even when you click an aggregated KPI, the system requires the underlying metricId to query the catalog for related entities.
+
+```yaml
+jira:
+  product: cloud
+  baseUrl: ${JIRA_URL}
+  token: ${JIRA_TOKEN}
+scorecard:
+  metricProviders:
+    jira:
+      openIssues:
+        schedule:
+          frequency: { minutes: 5 }
+          timeout: { minutes: 10 }
+          initialDelay: { seconds: 10 }
+```
+
+2. Configure role-based access control (RBAC) permissions for the relevant user roles to enable scorecard access.
+1. Open your RBAC policy file, typically rbac-policy.csv.
+2. Add the following permission to read both scorecard metrics and catalog entities.
+
+```csv
+p, role:default/team_lead, scorecard.metric.read, read, allow
+p, role:default/team_lead, catalog.entity.read, read, allow
+```
+
+
+1. Go to the Red Hat Developer Hub home page.
+2. Click an aggregated KPI tile, such as Critical Jira Issues.
+3. Verify that a list of individual catalog entities is displayed, showing the components contributing to that aggregated score.
+
+If the list is not displayed, ensure you are using the latest version of the RHDH plugins.
+
+#### API endpoints and parameter details
+
+You can use the Scorecard plugin REST API endpoints to fetch portfolio evaluations and component summaries.
+
+##### Required permissions
+
+To use these endpoints, make sure your account has the following permissions:
+
+* scorecard.metric.read
+* catalog.entity.read (for the specific entities you intend to query)
+
+##### Supported REST API endpoints
+
+
+
+
+[IMPORTANT]
+----
+The endpoint GET /metrics/:metricId/catalog/aggregations is deprecated. Update your platform integrations to use the new route path structure: GET /aggregations/:aggregationId.
+----
+
+##### API parameter definitions
+
+aggregationId:: The unique identifier for a scorecard summary configuration.
+metricId:: The unique identifier for a specific metric from a provider.
+
+##### Filtering metrics (GET /metrics)
+
+Use these parameters to refine the list of metrics.
+
+
+[NOTE]
+----
+You must not use both parameters in the same request.
+----
+
+
+
+##### Identifying entities (GET /metrics/catalog/&#8230;&#8203;)
+
+Use path parameters to specify an entity in the Software Catalog.
+
+
+
+##### Troubleshooting API errors
+
+If a request fails, the API returns a status code and a message. Use the following table to resolve common issues.
+
+
+
+#### Available metric data for entities
+
+Use the Scorecard API endpoints to list available metrics, retrieve values for specific catalog entities, and analyze performance trends for entities or aggregated groups.
+
+##### Required permissions
+
+To use these endpoints, make sure your account has the following permissions:
+
+* scorecard.metric.read
+* catalog.entity.read (for the specific entities you intend to query)
+
+##### API overview
+
+The following table summarizes the available endpoints and their primary functions.
+
+
+
+##### API parameter details
+
+Filtering metrics (GET /metrics):: Use these parameters to refine the list of metrics.
+
+
+[NOTE]
+----
+You must not use both parameters in the same request.
+----
+
+
+
+Identifying entities (GET /metrics/catalog/&#8230;&#8203;):: Use path parameters to specify an entity in the Software Catalog.
+
+
+
+##### Troubleshooting API errors
+
+If a request fails, the API returns a status code and a message. Use the following table to resolve common issues.
+
+
+

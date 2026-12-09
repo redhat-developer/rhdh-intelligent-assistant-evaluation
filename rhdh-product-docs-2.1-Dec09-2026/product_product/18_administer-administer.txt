@@ -1,0 +1,6 @@
+# Administer
+
+## Administer
+
+Measure component compliance, track portfolio health, and analyze platform adoption to maintain operational visibility across your Red Hat Developer Hub deployment. Administration tasks ensure software standards are met and platform investments deliver measurable value.
+

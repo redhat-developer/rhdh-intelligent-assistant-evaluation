@@ -1,0 +1,24 @@
+# Integrate
+
+## Enable AI assistance for developers
+
+### Enable AI assistance for developers
+
+Red Hat Developer Hub Intelligent Assistant (formerly Developer Lightspeed for Developer Hub) is an AI-powered virtual assistant for Red Hat Developer Hub (RHDH). You can interact with the Intelligent Assistant to explore RHDH capabilities in detail.
+
+
+[NOTE]
+----
+If you are upgrading from RHDH 1.x, the AI assistant configuration keys, route paths, RBAC permissions, and backend change in 2.1. For what changes and how to migrate, see AI assistant changes in RHDH 2.1 and Migrate the AI assistant configuration.
+----
+
+### AI feature permissions
+
+To control who can use each Developer Hub Intelligent Assistant AI feature, assign the feature-linked RBAC permissions that grant access to the chat, Notebooks, MCP tools, and skills.
+
+Each feature uses a single permission that grants full access of that feature.
+Permissions do not separate create, read, update, and delete actions: a role either has full permission to use a feature or no access.
+All AI feature permissions use the use action.
+
+
+

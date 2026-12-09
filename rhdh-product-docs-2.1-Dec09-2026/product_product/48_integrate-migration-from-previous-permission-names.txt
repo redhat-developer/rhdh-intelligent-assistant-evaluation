@@ -1,0 +1,59 @@
+# Integrate
+
+## Migration from previous permission names
+
+If you are upgrading from Developer Hub 1.x, replace the previous lightspeed.* permission names with the feature-linked names.
+Developer Hub 2.1 grants each feature with a single permission and no longer uses individual action verbs such as create, read, update, or delete.
+
+For the full mapping of previous lightspeed.* permissions to the 2.1 permissions, with example CSV policy lines, see AI permissions mapping from 1.x to 2.1.
+
+
+[IMPORTANT]
+----
+This is a breaking change.
+Developer Hub 2.1 does not support the previous permission names. You must update all RBAC policies, conditional rules, and automation scripts that reference the previous lightspeed.* permission identifiers before you upgrade.
+----
+
+### Developer Hub Intelligent Assistant architecture
+
+#### Developer Hub Intelligent Assistant architecture
+
+Red Hat Developer Hub Intelligent Assistant is enabled by default on Red Hat Developer Hub (RHDH) instances. To provide developers with chat assistance, configure your deployment settings by using either the Operator or the Helm chart.
+
+#### Retrieval-augmented generation for grounded AI responses
+
+Use retrieval-augmented generation (RAG) to ground artificial intelligence (AI) responses in RHDH product documentation and provide verified citations during user interactions.
+
+RHDH Developer Hub Intelligent Assistant uses the Offline Knowledge Portal (OKP) as the RAG backend for product documentation. OKP is a knowledge base curated by Red Hat that contains RHDH product documentation optimized for RAG operations. OKP runs as a standalone service alongside the Red Hat Developer Hub Intelligent Assistant installation.
+
+The Lightspeed Core Service (LCORE) uses OKP as a RAG tool during inference to retrieve relevant RHDH documentation and attaches documentation references to chat responses.
+
+OKP supports the following search modes:
+
+hybrid:: The default mode, which combines semantic and keyword search. This mode requires an embedding model.
+semantic:: Uses vector-based semantic search. This mode requires an embedding model.
+keyword:: Uses BM25 text search. This mode does not require downloading an embedding model, which makes it suitable for disconnected deployments.
+
+OKP is optional and disabled by default on all platforms. The OKP image is large, so enabling it can significantly increase the time of the first installation while the image is downloaded. How you enable OKP depends on your deployment method:
+
+* With the Red Hat Developer Hub Operator, enable the intelligent-assistant-okp add-on flavor alongside the base intelligent-assistant flavor. On OpenShift Container Platform, the Operator automatically creates the OKP Deployment, Service, and Route, and sets the OKP service URL for the LCORE sidecar. On other Kubernetes platforms, the Operator deploys OKP, but you must provide the registry credentials, Ingress, TLS, and OKP service URL yourself, because the Operator does not manage Ingress.
+* With the Helm chart, set intelligentAssistant.okp.enabled to true. On OpenShift Container Platform, the chart creates the OKP Route automatically. On other Kubernetes platforms, you must also enable and configure intelligentAssistant.okp.ingress.
+
+When OKP is not enabled, the assistant runs without a knowledge base: general chat still works, but product-specific responses might be less accurate.
+
+
+[NOTE]
+----
+The Notebooks feature, which enables you to upload and query your own documents, uses a separate RAG mechanism and is not affected by the OKP integration.
+----
+
+#### AI feature permissions
+
+To control who can use each Developer Hub Intelligent Assistant AI feature, assign the feature-linked RBAC permissions that grant access to the chat, Notebooks, MCP tools, and skills.
+
+Each feature uses a single permission that grants full access of that feature.
+Permissions do not separate create, read, update, and delete actions: a role either has full permission to use a feature or no access.
+All AI feature permissions use the use action.
+
+
+

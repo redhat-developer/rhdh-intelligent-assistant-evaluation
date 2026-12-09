@@ -1,0 +1,6 @@
+# Discover
+
+## Discover
+
+Evaluate Red Hat Developer Hub capabilities, understand the system architecture, explore integrations, and assess the value proposition before deployment.
+

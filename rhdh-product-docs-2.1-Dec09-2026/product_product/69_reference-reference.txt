@@ -1,0 +1,8 @@
+# Reference
+
+## Reference
+
+Quick-lookup reference information for Red Hat Developer Hub configuration syntax, permission policies, trace attributes, and Helm chart parameters.
+
+Use this section to look up supported dynamic plugin parameters and configuration paths, permission policy strings and conditional rule schemas for RBAC, OpenTelemetry configuration properties and trace attributes for workflow observability, and Helm chart values for deployment customization.
+

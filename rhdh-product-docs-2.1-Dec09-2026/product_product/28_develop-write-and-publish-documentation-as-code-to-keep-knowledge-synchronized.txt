@@ -1,0 +1,1054 @@
+# Develop
+
+## Write and publish documentation as code to keep knowledge synchronized
+
+### Write and publish documentation as code to keep knowledge synchronized
+
+After an administrator configures TechDocs, a developer can add documentation by importing from a remote repository, creating standalone docs, or enabling docs for an existing catalog entity.
+
+### About TechDocs
+
+Your organization can use the TechDocs plugin to create, find, and manage documentation in a central location and in a standardized way.
+
+The Red Hat Developer Hub instance includes the TechDocs plugin preinstalled and enabled by default. You can also enhance your technical documentation experience with built-in TechDocs features and add-ons. For example:
+
+Docs-like-code approach:: Write your technical documentation in Markdown files that are stored inside your project repository along with your code.
+Documentation site generation:: Use MkDocs to create a full-featured, Markdown-based, static HTML site for your documentation that is rendered centrally in Developer Hub.
+Documentation site metadata and integrations:: See additional metadata about the documentation site alongside the static documentation, such as the date of the last update, the site owner, top contributors, open GitHub issues, Slack support channels, and Stack Overflow Enterprise tags.
+Built-in navigation and search:: Locate the information that you need within a document quickly and easily.
+Add-ons:: Make your documentation more functional and interactive with supported TechDocs add-ons. Some add-ons are preinstalled and enabled by default. To extend the default functionality, you can dynamically load external and third-party add-ons into your Red Hat Developer Hub instance. If you want to further customize your TechDocs experience, you can create add-ons that meet specific documentation needs for your organization.
+
+### Import documentation into TechDocs from a remote repository
+
+Teams can store their documentation files in the same remote repository where they store their code files. You can import documentation into your TechDocs plugin from a remote repository that contains the documentation files that your team uses.
+
+* Your organization has documentation files stored in a remote repository.
+* You have a mkdocs.yaml file in the root directory of your repository.
+* You have the catalog.entity.create and catalog.location.create permissions to import documentation into TechDocs from a remote repository.
+
+1. In your Red Hat Developer Hub instance, click Catalog > Self-service > Register Existing Component.
+2. In the Select URL box, enter the URL to the catalog-info.yaml file that you want to import from your repository using the following format:
+
+https://github.com/<project_name>/<repo_name>/blob/<branch_name>/<file_directory>/catalog-info.yaml
+3. Click Analyze
+4. Click Finish
+
+1. In the Developer Hub navigation menu, click Docs.
+2. Verify that the documentation that you imported is listed in the table on the Documentation page.
+
+### Search for relevant content
+
+To quickly find the information needed for your services, search or filter the TechDocs catalog. Narrowing your search helps you find relevant resources without browsing many repositories.
+
+1. In the Red Hat Developer Hub navigation menu, click Docs.
+2. On the Documentation page, use the Search bar or filters to locate your document:
+* Search: Enter keywords to find specific terms within documents.
+* Filter by Owner: View documents owned by specific users or groups.
+* Filter by Tags: Narrow results by specific labels or categories.
+* Filter by Owned: View documents belonging to you or your group.
+* Filter by Starred: View your bookmarked favorites.
+
+The results update automatically to show the number of documents that meet your criteria.
+
+### Access and navigate documentation
+
+Use the built-in navigation tools to move between related documents within a book. This ensures you can easily reference implementation details and requirements in a logical sequence.
+
+1. In the Red Hat Developer Hub navigation menu, click Docs.
+2. In the Documentation table, click the name of the document you want to view.
+3. Navigate the content using the following on-screen tools:
+* Search bar: Find keywords within the current document.
+* Table of contents: Jump to specific sections.
+* Navigation menu: Switch between different documents in the same book.
+* Next: Proceed to the next sequential document.
+* Add-ons: Perform additional actions if the system configures plugins, such as setting the text size.
+
+### Make changes to project documentation in TechDocs
+
+You can edit a document in your TechDocs plugin directly from the document book page. Any authorized user in your organization can edit a document regardless of whether or not they are the owner of the document.
+
+1. In the Red Hat Developer Hub navigation menu, click Docs.
+2. In the Documentation table, click the name of the document that you want to edit.
+3. In the document, click the Edit this page icon to open the document in your remote repository.
+4. In your remote repository, edit the document as needed.
+5. Use the repository provider UI and your usual team processes to commit and merge your changes.
+
+### Add video content to enhance TechDocs
+
+You can use <iframe> elements to add video content to enhance your experience with TechDocs.
+
+* An administrator has configured your AWS S3 bucket to store TechDocs sites.
+* An administrator has configured the appropriate techdocs.sanitizer.allowedIframeHosts and backend.csp settings in your app-config.yaml file.
+
+1. In the section of the TechDocs file that you want to embed a video into, add the following configuration:
+
+```yaml
+<iframe
+  width="<video_width>"
+  height="<video_height>"
+  src="<video_url>"
+  title="<video_title>"
+  frameborder="<frame_border>"
+  allow="picture-in-picture"
+  allowfullscreen>
+</iframe>
+```
+
+
+where
+<video_width>:: Specifies the width of the video in number of pixels, for example, 672.
+<video_height>:: Specifies the height of the video in number of pixels, for example, 378.
+<video_url>:: Specifies the url of the video, for example, https://www.youtube.com/watch?v=LB1w8hjBt5k.
+<video_title>:: Specifies the title of the video, for example, Red Hat Developer Hub Overview Video.
+<frame_border>:: Specifies the size of the frame border in number of pixels, for example, 0. Use a value of 0 for no border.
+
+[NOTE]
+----
+TechDocs uses DOMPurify to sanitize HTML. To prevent DOMPurify from removing the <iframe> elements, you must list every permitted video host, such as www.youtube.com, under the techdocs.sanitizer.allowedIframeHosts section of your app-config.yaml file. You must also add the video host to the backend.csp section of your app-config.yaml file.
+----
+2. In the frame-src and allowedIframeHosts fields of your app-config.yaml file, add any video hosts that you want to use. You can add multiple hosts. For example:
+
+```yaml
+backend:
+        csp:
+connect-src: ['https:']
+frame-src: ['https://www.youtube.com/']
+techdocs:
+  builder: external
+  sanitizer:
+    allowedIframeHosts:
+      - www.youtube.com
+      - <additional_video_host_url>
+  publisher:
+    type: awsS3
+    awsS3:
+      bucketName: $AWS_S3_BUCKET_NAME}
+      accountId: $AWS_ACCOUNT_ID}
+      region: $AWS_REGION}
+```
+
+
+### Configure TechDocs storage and CI/CD pipelines
+
+#### Configure TechDocs storage and CI/CD pipelines
+
+Configure storage and CI/CD pipelines for TechDocs to enable documentation publishing.
+
+#### Create standalone documentation in TechDocs
+
+You can create standalone documentation in TechDocs for content that is not tied to a specific codebase, such as onboarding guides, architecture overviews, or team runbooks.
+
+* An administrator has configured the TechDocs plugin.
+* You have the catalog.entity.create and catalog.location.create permissions.
+
+1. Create a directory for your documentation project with the following structure:
+
+```
+my-documentation/
+  catalog-info.yaml
+  mkdocs.yml
+  docs/
+    index.md
+```
+
+2. Create a catalog-info.yaml file that defines a documentation entity:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: my-documentation
+  description: Onboarding guide for new team members
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+spec:
+  type: documentation
+  lifecycle: production
+  owner: group:default/my-team
+```
+
+3. Create an mkdocs.yml file to configure the documentation site:
+
+```yaml
+site_name: My Documentation
+nav:
+  - Home: index.md
+plugins:
+  - techdocs-core
+```
+
+4. Create a docs/ directory containing at least an index.md file with your documentation content in Markdown.
+5. Commit and push the directory to a Git repository.
+6. In your Developer Hub instance, register the documentation entity:
+1. Click Catalog > Self-service > Register Existing Component.
+2. In the Select URL box, enter the URL to the catalog-info.yaml file in your repository.
+3. Click Analyze, then click Finish.
+
+1. In the Developer Hub navigation menu, click Docs.
+2. Verify that your standalone documentation appears in the table on the Documentation page.
+
+[NOTE]
+----
+The documentation might not appear immediately. Developer Hub refreshes catalog entities periodically, which can take up to 45 minutes. To trigger a refresh sooner, navigate to the entity in the software catalog and click the refresh button on the Overview tab.
+----
+
+#### Enable documentation for an existing entity
+
+You can add TechDocs documentation to a component that is already registered in the Developer Hub software catalog but does not yet have documentation configured.
+
+* An existing entity is registered in the Developer Hub software catalog.
+* You have write access to the entity's source repository.
+
+1. Add the backstage.io/techdocs-ref annotation to the catalog-info.yaml file in your repository:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: my-component
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+spec:
+  type: service
+  lifecycle: production
+  owner: group:default/my-team
+```
+
+2. Create an mkdocs.yml file in the repository root:
+
+```yaml
+site_name: My Component Documentation
+nav:
+  - Home: index.md
+```
+
+
+[NOTE]
+----
+Developer Hub automatically adds the techdocs-core plugin to mkdocs.yml if it is missing.
+----
+3. Create a docs/ directory in the repository root containing at least an index.md file with your documentation content in Markdown.
+4. Commit, push, and merge the changes.
+
+1. In the Developer Hub software catalog, navigate to your component.
+2. Verify that a Docs tab appears with your documentation.
+
+[NOTE]
+----
+The Docs tab might not appear immediately. Developer Hub refreshes catalog entities periodically, which can take up to 45 minutes. To trigger a refresh sooner, click the refresh button on the entity's Overview tab.
+----
+
+#### Configuring storage for TechDocs files
+
+The TechDocs publisher stores generated files in local storage or in cloud storage, such as AWS S3 or OpenShift Data Foundation.
+
+#### Configure Amazon S3 or OpenShift Data Foundation buckets
+
+##### Configure Amazon S3 or OpenShift Data Foundation buckets
+
+Configure Amazon S3 or OpenShift Data Foundation for TechDocs file storage and make object storage accessible to containers.
+
+##### Configure Amazon S3 for file storage
+
+You can create a dedicated Amazon S3 bucket to store TechDocs sites. Red Hat Developer Hub uploads TechDocs to this bucket and serves them from the same location.
+
+* You are logged in to your AWS account as an administrator.
+
+1. On the AWS console, create an AWS S3 bucket.
+1. On the Create bucket page, enter a Bucket name and use the default selections for all other settings.
+2. Create an IAM policy to give authorized users permissions to generate and publish TechDocs for your organization.
+3. On the Create policy > Specify permissions page, in the Policy editor, enter the following JSON content:
+
+```JSON
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "TechDocsList",
+            "Effect": "Allow",
+            "Action": "s3:ListBucket",
+            "Resource": "arn:aws:s3:::_<bucket_name>_"
+        },
+        {
+            "Sid": "TechDocsObjects",
+            "Effect": "Allow",
+            "Action": [
+                "s3:GetObject",
+                "s3:PutObject",
+                "s3:DeleteObject",
+                "s3:DeleteObjectVersion"
+            ],
+            "Resource": "arn:aws:s3:::_<bucket_name>_/*"
+        }
+    ]
+}
+```
+
+
+where
+<bucket_name>:: Specifies the name of your Amazon S3 bucket.
+4. On the Create policy > Specify permissions page, enter a Policy name.
+2. Assign the IAM policy to a new or existing user.
+3. Generate a new access key and a new secret access key.
+
+[NOTE]
+----
+You can use the newly created access keys to generate a TechDocs pipeline with GitHub Actions.
+----
+4. From the OpenShift Container Platform web console, click Topology > Actions > Restart rollout to restart the pod.
+
+[NOTE]
+----
+You must restart the pod to apply the configuration changes.
+----
+
+* Go to your Amazon S3 bucket to see a set of static site files in your Objects list.
+
+##### Configure OpenShift Data Foundation for file storage
+
+You can configure OpenShift Data Foundation to store the files that TechDocs generates instead of relying on other cloud storage solutions.
+
+OpenShift Data Foundation provides an ObjectBucketClaim custom resource (CR) that you can use to request an S3-compatible bucket backend.
+You must install the OpenShift Data Foundation Operator to use this feature.
+
+
+[NOTE]
+----
+For air-gapped environments, using OpenShift Data Foundation is the recommended storage for TechDocs.
+----
+
+* An OpenShift Container Platform administrator has installed the OpenShift Data Foundation Operator in Red Hat OpenShift Container Platform, created an OpenShift Data Foundation cluster and configured the StorageSystem schema.
+For more information, see Deploying OpenShift Data Foundation using Amazon Web Services.
+
+* Create an ObjectBucketClaim CR where the generated TechDocs files are stored.
+For example:
+
+```yaml
+apiVersion: objectbucket.io/v1alpha1
+kind: ObjectBucketClaim
+metadata:
+  name: <rhdh_bucket_claim_name>
+spec:
+  generateBucketName: <rhdh_bucket_claim_name>
+  storageClassName: openshift-storage.noobaa.io
+```
+
+
+[NOTE]
+----
+Creating the Developer Hub ObjectBucketClaim CR automatically creates both the Developer Hub ObjectBucketClaim config map and secret.
+The config map and secret have the same name as the ObjectBucketClaim CR.
+----
+
+After you create the ObjectBucketClaim CR, you can use the information stored in the config map and secret to make the information accessible to the Developer Hub container as environment variables.
+Depending on the method that you used to install Developer Hub, you add the access information to either the Red Hat Developer Hub Helm chart or Operator configuration.
+
+* OpenShift Data Foundation
+* Object Bucket Claim
+
+###### Make object storage accessible to containers by using the Helm chart
+
+Add ObjectBucketClaim access information to the Helm chart configuration to make it accessible to the Developer Hub container as environment variables.
+
+Creating an ObjectBucketClaim custom resource (CR) automatically generates both the Developer Hub ObjectBucketClaim config map and secret. The config map and secret contain ObjectBucket access information. The Helm chart uses the following environment variables:
+
+* BUCKET_NAME
+* BUCKET_HOST
+* BUCKET_PORT
+* BUCKET_REGION
+* BUCKET_SUBREGION
+* AWS_ACCESS_KEY_ID
+* AWS_SECRET_ACCESS_KEY
+
+These variables are then used in the TechDocs plugin configuration.
+
+* You have installed Red Hat Developer Hub on OpenShift Container Platform using the Helm chart.
+* You have created an ObjectBucketClaim CR for storing files generated by TechDocs. For more information see Using OpenShift Data Foundation for file storage
+
+* In the Helm chart values, add the Developer Hub ObjectBucketClaim secret and config map to the extraEnvFrom field. For example:
+
+```yaml
+extraEnvFrom:
+  - secretRef:
+      name: <rhdh_bucket_claim_name>
+  - configMapRef:
+      name: <rhdh_bucket_claim_name>
+```
+
+
+####### Example TechDocs Plugin configuration for the Helm chart
+
+The following example shows a Developer Hub Helm chart configuration for the TechDocs plugin.
+
+
+```yaml
+dynamicPlugins:
+  includes:
+    - 'dynamic-plugins.default.yaml'
+  plugins:
+    - enabled: true
+      package: ref://backstage-plugin-techdocs-backend
+      pluginConfig:
+        techdocs:
+          builder: external
+          generator:
+            runIn: local
+          publisher:
+            awsS3:
+              bucketName: '${BUCKET_NAME}'
+              credentials:
+                accessKeyId: '$AWS_ACCESS_KEY_ID}'
+                secretAccessKey: '$AWS_SECRET_ACCESS_KEY}'
+              endpoint: 'https://${BUCKET_HOST}'
+              region: '${BUCKET_REGION}'
+              s3ForcePathStyle: true
+            type: awsS3
+```
+
+
+###### Make object storage accessible to containers by using the Operator
+
+Add ObjectBucketClaim access information to the Operator configuration to make it accessible to the Developer Hub container as environment variables.
+
+Creating an ObjectBucketClaim custom resource (CR) automatically generates both the Developer Hub ObjectBucketClaim config map and secret. The config map and secret contain ObjectBucket access information. The Operator uses the following environment variables:
+
+* BUCKET_NAME
+* BUCKET_HOST
+* BUCKET_PORT
+* BUCKET_REGION
+* BUCKET_SUBREGION
+* AWS_ACCESS_KEY_ID
+* AWS_SECRET_ACCESS_KEY
+
+These variables are then used in the TechDocs plugin configuration.
+
+* You have installed Red Hat Developer Hub on OpenShift Container Platform using the Operator.
+* You have created an ObjectBucketClaim CR for storing files generated by TechDocs.
+
+* In your Backstage CR, enter the name of the Developer Hub ObjectBucketClaim config map as the value for the spec.application.extraEnvs.configMaps field and enter the Developer Hub ObjectBucketClaim secret name as the value for the spec.application.extraEnvs.secrets field. For example:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: {backstage}
+metadata:
+ name: <name>
+spec:
+  application:
+    extraEnvs:
+      configMaps:
+        - name: <rhdh_bucket_claim_name>
+      secrets:
+        - name: <rhdh_bucket_claim_name>
+```
+
+
+####### Example TechDocs Plugin configuration for the Operator
+
+The following example shows a Red Hat Developer Hub Operator config map configuration for the TechDocs plugin.
+
+
+```yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: dynamic-plugins-rhdh
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      - enabled: true
+        package: ref://backstage-plugin-techdocs-backend
+        pluginConfig:
+          techdocs:
+            builder: external
+            generator:
+              runIn: local
+            publisher:
+              awsS3:
+                bucketName: '${BUCKET_NAME}'
+                credentials:
+                  accessKeyId: '$AWS_ACCESS_KEY_ID}'
+                  secretAccessKey: '$AWS_SECRET_ACCESS_KEY}'
+                endpoint: 'https://${BUCKET_HOST}'
+                region: '${BUCKET_REGION}'
+                s3ForcePathStyle: true
+              type: awsS3
+```
+
+
+#### Streamline documentation builds using GitHub Actions
+
+For production use, deploy TechDocs by building documentation in CI/CD, publishing to external storage such as AWS S3, and configuring read-only mode. You can automate this workflow using GitHub Actions to generate and publish TechDocs when users update documentation files.
+
+* The TechDocs plugin is enabled and configured on your Red Hat Developer Hub instance.
+* Your organization has documentation files stored in a remote repository.
+* You have an mkdocs.yaml file located in the root directory of your repository.
+* You have the catalog.entity.create and catalog.location.create permissions to import documentation into TechDocs from a remote repository.
+* You have an AWS S3 bucket to store your TechDocs sites.
+* Minimal IAM Policies are configured for your S3 bucket, granting both Write and Read access.
+* An administrator has created an IAM User, attached the necessary policy, and generated an access key in the AWS console.
+
+1. Set up the GitHub Actions workflow.
+1. On GitHub, create a fork of the RHDH TechDocs Pipeline repository.
+
+[NOTE]
+----
+The rhdh-techdocs-pipeline repository contains a generate-and-publish-techdocs.yaml workflow that automatically generates TechDocs from the docs folder and publishes them to an Amazon S3 bucket.
+----
+2. Use the GitHub GUI to make sure that all of the permissions required to run the workflow are enabled.
+3. Add the Repository secrets required to connect the workflow to your AWS account, for example, TECHDOCS_S3_BUCKET_NAME, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION.
+
+[NOTE]
+----
+The default mkdocs.yaml file in the rhdh-techdocs-pipeline workflow installs the techdocs-core and minify plugins.
+----
+4. Optional: Customize the default structure or files of the rhdh-techdocs-pipeline repository to meet the needs of your organization.
+5. Optional: Add other mkdocs plugins that you want to use by adding the name of the plugins to the plugins section of the mkdocs.yaml file and to the steps.name: install mkdocs and mkdocs plugins section of the generate-and-publish-techdocs.yaml file.
+2. . In the navigation menu of the OpenShift Container Platform console, click ConfigMaps and select your RHDH app-config.yaml file.
+3. Update the app-config.yaml file to enable your Amazon S3 bucket to serve TechDocs to your RHDH instance. For example:
+
+```yaml
+techdocs:
+  builder: external
+  publisher:
+    type: awsS3
+    awsS3:
+      bucketName: $AWS_S3_BUCKET_NAME}
+      accountId: $AWS_ACCOUNT_ID}
+      region: $AWS_REGION}
+
+aws:
+  accounts:
+    - accountId: $AWS_ACCOUNT_ID}
+      accessKeyId: $AWS_ACCESS_KEY_ID}
+      secretAccessKey: $AWS_SECRET_ACCESS_KEY}
+
+catalog:
+     locations:
+        - type: url
+          target: https://github.com/<your_org>/rhdh-techdocs-pipeline/blob/main/catalog-info.yaml
+```
+
+4. Click Save.
+5. In the navigation menu of the OpenShift Container Platform console, click Topology and restart the pod.
+
+[NOTE]
+----
+Changes to the docs folder or the mkdocs.yaml file trigger the rhdh-techdocs-pipeline workflow to run. After the rhdh-techdocs-pipeline workflow runs successfully, the generated TechDocs are uploaded to your Amazon S3 bucket.
+----
+
+* Go to your RHDH instance and click Docs to see the TechDocs served from your Amazon S3 bucket.
+
+### Configuring CI/CD to generate and publish TechDocs sites
+
+You can generate documentation on CI/CD and publish to cloud storage by using the techdocs-cli CLI tool.
+
+TechDocs reads the static generated documentation files from a cloud storage bucket, such as OpenShift Data Foundation. The documentation site is generated on the CI/CD workflow associated with the repository that has the documentation files.
+
+You can use the following example to create a script for TechDocs publication:
+
+
+```shell
+# Prepare
+REPOSITORY_URL='https://github.com/org/repo'
+git clone $REPOSITORY_URL
+cd repo
+
+# Install @techdocs/cli, mkdocs and mkdocs plugins
+npm install -g @techdocs/cli
+pip install "mkdocs-techdocs-core==1.*"
+
+# Generate
+techdocs-cli generate --no-docker
+
+# Publish
+techdocs-cli publish --publisher-type awsS3 --storage-name <bucket/container> --entity <Namespace/Kind/Name>
+```
+
+
+The TechDocs workflow starts the CI when a user makes changes in the repository containing the documentation files. You can configure the workflow to start only when files inside the docs/ directory or mkdocs.yml are changed.
+
+### Install TechDocs add-ons
+
+#### Install TechDocs add-ons
+
+Install and configure TechDocs add-ons to extend the functionality of the TechDocs plugin in Red Hat Developer Hub.
+
+TechDocs add-ons supported by Red Hat are exported to the TechDocs plugin by the backstage-plugin-techdocs-module-addons-contrib plugin package, which is preinstalled on Red Hat Developer Hub and enabled by default. The <ReportIssue /> add-on is part of the default configuration of this plugin package and comes ready to use in the TechDocs plugin.
+
+You can install other supported TechDocs add-ons by configuring the backstage-plugin-techdocs-module-addons-contrib plugin package in the Red Hat Developer Hub ConfigMap or Helm chart, depending on whether you use the Operator or Helm chart for installation. If you want to customize your TechDocs experience beyond the functions of the supported add-ons, you can install third-party add-ons on your TechDocs plugin, including add-ons that you create yourself.
+
+#### Install external or third-party add-ons
+
+##### Install external or third-party add-ons
+
+Install external or third-party TechDocs add-ons using the Operator or Helm chart.
+
+##### Install and configure an external TechDocs add-on using the Operator
+
+You can use a dynamic plugin to import TechDocs add-ons into your TechDocs plugin. If you use the Red Hat Developer Hub Operator to install the dynamic plugin, you can add TechDocs add-ons to the plugin package in your ConfigMap.
+
+Preinstalled add-ons, such as ReportIssue, are included in the default backstage-plugin-techdocs-module-addons-contrib package. In Red Hat Developer Hub 2.1, the new front-end system registers these add-ons in code by using AddonBlueprint from @backstage/plugin-techdocs-react/alpha, and they are enabled by default. You no longer wire them through the dynamicPlugins.frontend.<plugin>.techdocsAddons section. To enable or disable a specific add-on, reference its extension ID in the app.extensions section of your application configuration.
+
+1. From the Developer perspective in the OpenShift Container Platform web console, click ConfigMaps > Create ConfigMap.
+2. From the Create ConfigMap page, select the YAML view option in the Configure via field.
+3. In the newly created ConfigMap, enable the default backstage-plugin-techdocs-module-addons-contrib package. For example:
+
+```yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: dynamic-plugins-rhdh
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      - package: ./dynamic-plugins/dist/backstage-plugin-techdocs-module-addons-contrib
+        disabled: false
+```
+
+
+The add-ons in this package are registered in code and enabled by default. No techdocsAddons wiring is required.
+4. To enable or disable a specific add-on, reference its extension ID in the app.extensions section of your application configuration. For example:
+
+```yaml
+app:
+  extensions:
+    - addon:techdocs/<external_techdocs_add-on>: true
+```
+
+
+where:
+<external_techdocs_add-on>:: Specifies the extension name of the external TechDocs add-on that you want to enable or disable, for example, text-size or light-box.
+5. Click Create.
+6. In the web console navigation menu, click Topology.
+7. Click the overflow menu for the Red Hat Developer Hub instance that you want to use and select Edit Backstage to load the YAML view of the Red Hat Developer Hub instance.
+8. In your Backstage CR, add the dynamicPluginsConfigMapName: <dynamic_plugins_configmap> key-value pair. For example:
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: my-rhdh
+spec:
+  application:
+# ...
+    dynamicPluginsConfigMapName: <dynamic_plugins_configmap>
+# ...
+```
+
+
+where:
+<dynamic_plugins_configmap>:: Specifies the name of your dynamic plugins ConfigMap for your Red Hat Developer Hub instance, for example, dynamic-plugins-rhdh.
+9. Click Save.
+10. In the web console navigation menu, click Topology and wait for the Red Hat Developer Hub pod to start.
+11. Click the Open URL icon to start using the Red Hat Developer Hub platform with the new configuration changes.
+
+##### Install and configure an external TechDocs add-on using the Helm chart
+
+You can use a dynamic plugin to import TechDocs add-ons into your TechDocs plugin. If you use the Red Hat Developer Hub Helm chart to install the dynamic plugin, you can add TechDocs add-ons to the plugin package in your Helm chart.
+
+Preinstalled add-ons, such as ReportIssue, are included in the default backstage-plugin-techdocs-module-addons-contrib package. In Red Hat Developer Hub 2.1, the new front-end system registers these add-ons in code by using AddonBlueprint from @backstage/plugin-techdocs-react/alpha, and they are enabled by default. You no longer wire them through the dynamicPlugins.frontend.<plugin>.techdocsAddons section. To enable or disable a specific add-on, reference its extension ID in the app.extensions section of your application configuration.
+
+* The TechDocs plugin is installed and enabled.
+
+1. In your Helm chart, add the dynamicPlugins parameters required to install a dynamic plugin, as shown in Installing dynamic plugins using the Helm chart
+
+[NOTE]
+----
+The default configuration includes the dynamic-plugins.default.yaml file, which contains all of the dynamic plugins, including TechDocs add-ons, that are preinstalled in Red Hat Developer Hub, whether they are enabled or disabled by default.
+----
+2. In your Helm chart, enable the default backstage-plugin-techdocs-module-addons-contrib package. For example:
+
+```yaml
+dynamicPlugins:
+  plugins:
+    - package: ref://backstage-plugin-techdocs-module-addons-contrib
+      enabled: true
+```
+
+
+The add-ons in this package are registered in code and enabled by default. No techdocsAddons wiring is required.
+3. To enable or disable a specific add-on, reference its extension ID in the app.extensions section of your application configuration. For example:
+
+```yaml
+app:
+  extensions:
+    - addon:techdocs/<external_techdocs_add-on>: true
+```
+
+
+where:
+<external_techdocs_add-on>:: Specifies the extension name of the external TechDocs add-on that you want to enable or disable, for example, text-size or light-box.
+
+##### Install and configure a third-party TechDocs add-on
+
+You can install a compatible third-party TechDocs add-on on your Red Hat Developer Hub instance as a front-end dynamic plugin.
+
+* The third-party TechDocs add-on has a valid package.json file in its root directory, containing all required metadata and dependencies.
+* The third-party plugin is packaged as a dynamic plugin in an OCI image. For alternative package types, see link:Installing third-party plugins in Red Hat Developer Hub.
+* You have installed the yarn package manager.
+* The third-party plugin is packaged as a dynamic plugin in an OCI image.* You have installed and configured Node.js and NPM.
+
+1. Install the third-party plugin that you want to use to import your third-party add-on by entering the following command:
+
+```terminal
+$ yarn install
+```
+
+2. Obtain the source code for the third-party TechDocs add-on that you want to use.
+3. Export the TechDocs add-on as a dynamic plugin using the following command:
+
+```terminal
+$ npx @red-hat-developer-hub/cli@latest plugin export
+```
+
+
+[NOTE]
+----
+The @latest tag pulls the latest version of the @red-hat-developer-hub/cli package, which is compatible with the most recent features and fixes. Use a version that is compatible with your Red Hat Developer Hub version.
+----
+4. To package the third-party TechDocs add-on as a dynamic plugin, navigate to the root directory where the plugin is stored (not the dist-dynamic directory) and run the npx command with the --tag option to specify the image name and tag. For example:
+
+```terminal
+$ npx @red-hat-developer-hub/cli@latest plugin package --tag quay.io/<user_name>/<techdocs_add-on_image>:latest
+```
+
+
+[NOTE]
+----
+The output of the package-dynamic-plugins command provides the file path to the plugin for use in the dynamic-plugin-config.yaml file.
+----
+5. To publish the third-party TechDocs add-on to a Quay repository, push the image to a registry using one of the following commands, depending on your virtualization tool:
+6. To use podman, enter the following command:
+
+```terminal
+$ podman push quay.io/<user_name>/<techdocs_add-on_image>:latest
+```
+
+7. To use docker, enter the following command:
+
+```terminal
+$ docker push quay.io/<user_name>/<techdocs_add-on_image>:latest
+```
+
+8. Open your dynamic-plugins.yaml file to view or modify the configuration for the third-party TechDocs add-on. For example:
+
+```yaml
+plugins:
+      - package: oci://quay.io/<user_name>/<techdocs_add-on_image>:latest
+        disabled: false
+```
+
+
+where
+<user_name>:: Specifies your Quay user name or organization name.
+<techdocs_add-on_image>:: Specifies the name of the image for the third-party add-on that you want to use, for example, mermaid.
+
+[NOTE]
+----
+In Red Hat Developer Hub 2.1, the new front-end system no longer uses the dynamicPlugins.frontend.<plugin>.techdocsAddons wiring. The plugin creator registers each add-on in code by using AddonBlueprint.make from @backstage/plugin-techdocs-react/alpha and exposing the resulting extensions through createFrontendModule({ pluginId: 'techdocs', extensions: [&#8230;&#8203;] }). Each add-on produces an extension ID in the format addon:techdocs/<add-on_name>. Any React props for the add-on are also set in code by the plugin creator. For an example, see the upstream alpha.ts module in the Backstage repository.
+----
+9. TechDocs add-ons are enabled by default when their module is installed in the application.
+10. Optional: To disable a TechDocs add-on or to override its configuration, add an entry for its extension ID to the app.extensions key in your app-config.yaml file. For example:
+
+
+```
+app:
+  extensions:
+    - addon:techdocs/_<add-on_name>_: false
+```
+
+
++
+where
+
+<add-on_name>:: Specifies the extension name of the third-party add-on, for example, mermaid.
+
+#### Disable or remove TechDocs add-ons
+
+##### Disable or remove TechDocs add-ons
+
+Remove or disable installed TechDocs add-ons from your Red Hat Developer Hub instance by using the Operator or the Helm chart.
+
+Administrators can remove installed TechDocs add-ons by using either the Operator or Helm chart, depending on the method used to install the add-on. If you used the Operator to install the add-on, remove it from the ConfigMap. If you used the Helm chart to install the add-on, remove it from the Helm chart.
+
+If you want to disable a plugin instead of removing it from your Red Hat Developer Hub instance, you can disable the plugin that you are using to import the TechDocs add-on. Since the disabled status is controlled at the plugin level, disabling the plugin disables all of the TechDocs add-ons in the specified plugin package.
+
+##### Remove an external TechDocs add-on from your ConfigMap
+
+Disable or permanently remove an external TechDocs add-on from your Red Hat Developer Hub ConfigMap when you no longer need it.
+
+The disabled status is controlled at the plugin level, therefore, disabling the plugin disables all of the TechDocs add-ons in the disabled plugin package.
+
+1. From the Developer perspective in the OpenShift Container Platform web console, click ConfigMaps.
+2. From the ConfigMaps page, click the ConfigMap that contains the TechDocs add-on that you want to remove.
+3. Select the YAML view option in the Configure via field.
+4. In the config map, complete one of the following actions based on whether you want to disable all of the add-ons in a package or a single add-on:
+* To temporarily disable all of the TechDocs add-ons in a particular plugin package, in the plugins section, change the value of the disabled field to true. For example:
+
+```yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: dynamic-plugins-rhdh
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      - package: ./dynamic-plugins/dist/backstage-plugin-techdocs-module-addons-contrib
+        disabled: true
+```
+
+* To remove a single TechDocs add-on while keeping the rest of the package enabled, set its extension ID to false in the app.extensions section of your application configuration. For example:
+
+```yaml
+app:
+  extensions:
+    - addon:techdocs/<external_techdocs_add-on>: false
+```
+
+
+where:
+<external_techdocs_add-on>:: Specifies the extension name of the external TechDocs add-on that you want to remove, for example, text-size.
+
+[NOTE]
+----
+In Red Hat Developer Hub 2.1, the new front-end system no longer uses the dynamicPlugins.frontend.<plugin>.techdocsAddons wiring. You disable individual add-ons by their extension ID in the app.extensions section.
+----
+5. Click Save.
+6. In the web console navigation menu, click Topology and wait for the Red Hat Developer Hub pod to start.
+7. Click the Open URL icon to start using the Red Hat Developer Hub platform with the new configuration changes.
+
+##### Remove an external TechDocs add-on from your Helm chart
+
+Disable or permanently remove an external TechDocs add-on from your Red Hat Developer Hub Helm chart when you no longer need it.
+
+Whether a plugin is enabled is controlled at the plugin level, so disabling the plugin disables all of the TechDocs add-ons in the disabled plugin package.
+
+* Perform one of the following actions depending on your goal:
+* To temporarily disable all of the TechDocs add-ons in a particular plugin package, in the plugins section of the Helm chart, change the value of the enabled field to false. For example:
+
+```yaml
+dynamicPlugins:
+  plugins:
+    - package: ref://backstage-plugin-techdocs-module-addons-contrib
+      enabled: false
+```
+
+* To remove an individual TechDocs add-on while keeping the rest of the package enabled, set its extension ID to false in the app.extensions section of your application configuration. For example:
+
+```yaml
+app:
+  extensions:
+    - addon:techdocs/<external_techdocs_add-on>: false
+```
+
+
+where:
+<external_techdocs_add-on>:: Specifies the extension name of the external TechDocs add-on that you want to remove, for example, text-size.
+
+[NOTE]
+----
+In Red Hat Developer Hub 2.1, the new front-end system no longer uses the dynamicPlugins.frontend.<plugin>.techdocsAddons wiring. You disable individual add-ons by their extension ID in the app.extensions section.
+----
+
+#### Use enabled add-ons
+
+##### Use enabled add-ons
+
+After an administrator installs a TechDocs add-on in your Red Hat Developer Hub instance, you can use it to extend the functionality of the TechDocs plugin and enhance your documentation experience.
+
+##### Use the ReportIssue TechDocs add-on
+
+If you find an error in your organization&#8217;s TechDocs documentation, you can use the ReportIssue add-on to open a new GitHub or GitLab issue directly from the documentation. ReportIssue automatically imports the text that you highlight in the document into a new issue template in your repository.
+
+* The ReportIssue add-on is installed and enabled in your TechDocs plugin.
+* You have permissions to create issues in the repository where documentation issues are reported.
+
+1. In your TechDocs documentation, highlight the text that you want to report an issue for.
+2. Click the text in the ReportIssue box, for example, Open new GitHub issue.
+3. From the new issue page in your repository, use the template to create the issue that you want to report.
+
+[NOTE]
+----
+The default issue title is Documentation feedback: <highlighted_text>, where <highlighted_text> is the text that you highlighted in your TechDocs documentation.
+In the issue description, <highlighted_text> is the default value for the The highlighted text field.
+----
+
+* The issue that you created is listed on the issues page in your repository.
+
+##### Use the TextSize TechDocs add-on
+
+You can use the TextSize add-on to change the size of the text on either the TechDocs Reader page or an Entity page.
+
+* The TextSize add-on is installed and enabled in your TechDocs plugin.
+
+1. In your TechDocs header, click the Settings icon.
+2. Use the sliding scale to adjust the size of your documentation text.
+
+[NOTE]
+----
+1. The default text size is 100%
+2. The minimize text size is 90%
+3. The maximum text size is 150%
+----
+
+##### Use the LightBox TechDocs add-on
+
+Use the LightBox add-on to view enlarged images in a lightbox overlay window and navigate between images on a single documentation page.
+
+* The LightBox add-on is installed and enabled in your TechDocs plugin.
+
+1. In your TechDocs documentation, click the image that you want to view in a lightbox.
+2. In the lightbox, you can do any of the following actions:
+3. Click the image or scroll to zoom in or zoom out.
+4. Click the arrow to navigate between images.
+
+### TechDocs add-ons
+
+TechDocs add-ons are dynamic plugins that extend the functionality of the built-in TechDocs plugin. For example, you can use add-ons to report documentation issues, change text size, or view images in overlay in either the TechDocs Reader page or an Entity page.
+
+The following table describes the TechDocs add-ons that are available for Red Hat Developer Hub 2.1:
+
+
+
+The backstage-plugin-techdocs-module-addons-contrib plugin package exports both preinstalled and external add-ons supported by Red Hat to the TechDocs plugin. This plugin package is preinstalled on Red Hat Developer Hub and is enabled by default. If the plugin package is disabled, all of the TechDocs add-ons exported by the package as also disabled.
+
+### Create a TechDocs add-on
+
+If your organization has documentation needs that are not met by the functions of existing TechDocs add-ons, developers can create a new add-on for your TechDocs plugin.
+
+A TechDocs add-on is a React component that is imported from a front-end plugin. If you do not have an existing plugin that you can use to export your TechDocs add-on, you can create a new plugin by using backstage-cli to generate a default front-end plugin structure that you can customize.
+
+The folder structure of a new plugin that can be used to import TechDocs add-ons into the TechDocs plugin looks similar to the following example:
+
+
+```json
+<new_plugin_for_techdocs_add-on>/
+   dev/
+       index.ts
+   src/
+       components/
+         <new_techdocs_add-on_component>/
+              <new_techdocs_add-on_component>.test.tsx
+              <new_techdocs_add-on_component>.tsx
+               index.ts
+         <new_techdocs_add-on_fetch-component>/
+              <new_techdocs_add-on_fetch-component>.test.tsx
+              <new_techdocs_add-on_fetch-component>.tsx
+               index.ts
+       index.ts
+       plugin.test.ts
+       plugin.ts
+       routes.ts
+       setupTests.ts
+   .eslintrc.js
+   package.json
+   README.md
+```
+
+
+* The yarn package manager is installed.
+* Docker v3.2.0 or later or Podman v3.2.0 or later is installed and running.
+
+1. In the terminal, navigate to the root folder of the repository where you want to create your new plugin.
+2. To create a new front-end plugin, run the following command:
+
+```terminal
+$ yarn new
+```
+
+
+Example output:
+
+```terminal
+? What do you want to create? plugin - A new frontend plugin
+? Enter the ID of the plugin [required]
+```
+
+3. In the terminal prompt, type a name for the new plugin. For example:
+
+```terminal
+? Enter the ID of the plugin [required] <new_plugin_for_techdocs_add-on>
+```
+
+
+Example output:
+
+```terminal
+Successfully created plugin
+```
+
+
+Upon completion of this action, a sub-directory with the same name that you gave to your plugin is automatically generated inside the plugins directory. The directory contains all of the files that you need to configure to create your new plugin.
+4. In the terminal, navigate to your new plugin directory. For example:
+
+```terminal
+$ cd plugins/<new_techdocs_add-on_directory>
+```
+
+5. Add the @backstage/plugin-techdocs-react package to get the front-end utilities for TechDocs add-ons, including the AddonBlueprint extension blueprint in its /alpha subpath. For example:
+
+```terminal
+$ yarn add @backstage/plugin-techdocs-react
+```
+
+6. Optional: Delete the files that the scaffolder generated and your add-on does not need, such as routes.ts. After deleting a file, check that no remaining file imports it.
+7. Replace the contents of src/plugin.ts with the following code:
+
+```typescript
+import { createFrontendModule } from '@backstage/frontend-plugin-api';
+import { AddonBlueprint } from '@backstage/plugin-techdocs-react/alpha';
+import { TechDocsAddonLocations } from '@backstage/plugin-techdocs-react';
+import { <new_techdocs_add-on_component> } from './components/<new_techdocs_add-on_component>';
+const <new_techdocs_add-on> = AddonBlueprint.make({
+ name: '<new_techdocs_add-on>',
+ params: {
+   name: '<new_techdocs_add-on>',
+   location: TechDocsAddonLocations.Content,
+   component: <new_techdocs_add-on_component>,
+ },
+});
+export const <new_techdocs_add-on>_Module = createFrontendModule({
+ pluginId: 'techdocs',
+ extensions: [<new_techdocs_add-on>_],
+});
+```
+
+
+where
+<new_techdocs_add-on> :: Specifies the custom TechDocs add-on that you want to create. The blueprint produces an extension ID in the format addon:techdocs/<new_techdocs_add-on>, which adopters reference in the app.extensions section of their application configuration.
+<new_techdocs_add-on_component> :: Specifies the React component for the custom TechDocs add-on that you want to create. You will create this component in a .tsx file in a later step.
+_&lt;new_techdocs_add-on&gt;_Module :: Specifies the front-end module that exposes the add-on extension under the TechDocs plugin ID so the new front-end system can discover it.
+
++
+
+[NOTE]
+----
+The plugin creator registers each add-on in code by using AddonBlueprint.make from @backstage/plugin-techdocs-react/alpha and exposing the resulting extensions through createFrontendModule({ pluginId: 'techdocs', extensions: [&#8230;&#8203;] }). The new front-end system collects add-ons through techdocsAddonsApiRef and merges them into the TechDocs reader and entity content extensions automatically. You no longer use createPlugin or createTechDocsAddonExtension, and you no longer wire the add-on through the dynamicPlugins.frontend.<plugin>.techdocsAddons section. Any React props for the add-on are set in code through the add-on component. For an example, see the upstream alpha.ts module in the Backstage repository.
+----
+8. In the index.ts file, export the front-end module for your add-on by adding the following code:
+
+```typescript
+export { _<new_techdocs_add-on>_Module } from './plugin';
+```
+
+9. Create a new <new_techdocs_add-on>.tsx file and add the code for your new TechDocs add-on component.
+10. In the component directory, create a new index.tsx file and use it to export your new TechDocs add-on component by adding the following code:
+
+```typescript
+export { <new_techdocs_add-on_component>, type <new_techdocs_addon_props> } from './<new_techdocs_add-on_component>';
+```
+
+
+where
+<new_techdocs_addon_props> (Optional):: Specifies the props for your new TechDocs add-on, as specified in your <new_techdocs_add-on>.tsx file, if applicable. The plugin.ts file imports this component to register the add-on with AddonBlueprint.
+11. Install and configure your new TechDocs add-on by following the steps in Install and configure a TechDocs add-on
+
+1. Restart the RHDH application and verify that the plugin is successfully activated and configured.
+2. Verify the application logs for confirmation and ensure the plugin is functioning as expected.
+

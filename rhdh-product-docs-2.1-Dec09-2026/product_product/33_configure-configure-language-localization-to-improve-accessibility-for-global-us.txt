@@ -1,0 +1,495 @@
+# Configure
+
+## Configure language localization to improve accessibility for global users
+
+### Configure language localization to improve accessibility for global users
+
+Red Hat Developer Hub supports multiple languages through its localization framework, enabling international teams to use the platform in their preferred language.
+
+### Language detection
+
+RHDH detects your language settings across multiple locations to select your RHDH default language.
+
+The system determines the default language by using the following priority order:
+
+1. Browser language priority: The system first checks your browser language preferences.
+2. Configuration priority: If no browser language matches the available languages, the defaultLanguage from the api:app/app-language extension configuration in app-config.yaml is used as a fallback.
+3. Fallback priority: If neither browser preferences nor configuration provide a match, defaults to en.
+
+
+[NOTE]
+----
+Once you pick a language, your selection is saved in the user settings.
+Later changes to the app-config.yaml file do not affect the selected language, because you are already using the system.
+----
+
+### Language persistence
+
+The RHDH UI persists your language selection to storage, restoring it on your next login or refresh.
+
+
+[IMPORTANT]
+----
+Guest users cannot persist language preferences.
+----
+
+By default, Red Hat Developer Hub
+saves language settings to the database (database) and restores user language settings across browser sessions.
+Alternatively, you can configure the system to use browser local storage (browser) instead.
+
+
+```yaml
+# Example configuration for browser storage
+userSettings:
+  persistence: browser
+```
+
+
+
+[IMPORTANT]
+----
+Before making changes to language persistence in the user settings,
+make sure that plugin configurations are not affected.
+----
+
+### Enable the localization framework
+
+#### Enable the localization framework
+
+Red Hat Developer Hub supports multiple languages through its localization framework. You can enable language selection, override default translations, and implement localization support in custom plugins.
+
+#### Enable the localization framework in Developer Hub
+
+Enabling localization enhances accessibility, improves the user experience for a global audience, and assists organizations in meeting language requirements in specific regions.
+
+As an administrator, you enable the localization framework and select which languages users can choose. Red Hat Developer Hub 2.1 uses the new front-end system, so you configure language selection with the api:app/app-language extension in the app.extensions section of your configuration file.
+The following languages are supported:
+
+* English (en)
+* French (fr)
+* German (de)
+* Italian (it)
+* Japanese (ja)
+* Spanish (es)
+
+
+[NOTE]
+----
+The default language for RHDH is English.
+----
+
+* Add the api:app/app-language extension to the app.extensions section of your custom Developer Hub app-config.yaml configuration file to define the languages that users can select:
+app-config.yaml fragment with language selection configuration
+
+```yaml
+app:
+  extensions:
+    - api:app/app-language:
+        config:
+          availableLanguages: # List of languages that users can select. Must include en, otherwise the translation framework fails to load.
+            - en
+            - fr
+            - de
+            - it
+            - ja
+            - es
+          defaultLanguage: en # Optional. Defaults to en if not specified.
+```
+
+
+#### Override default translations using JSON maps
+
+You can override plugin translation strings without modifying the plugin source code.
+
+* You have enabled localization in your RHDH application.
+* For an Operator-installed RHDH instance, you have installed the OpenShift CLI (oc). For more information about installing oc, see Installing the OpenShift CLI.
+
+1. Create a JSON file containing the translation strings that you want to override, as shown in the following example. Supported languages include English (default), French, German, Italian, Japanese and Spanish.
+allTranslations.json fragment with translation string overrides
+
+```json
+{
+  "plugin.global-header": {
+    "en": {
+      "applicationLauncher.developerHub": "{product-short} EN JSON"
+    },
+    "fr": {
+      "applicationLauncher.developerHub": "{product-short} French JSON"
+    }
+  }
+}
+```
+
+2. Log in to your cluster and create a config map for your translations override strings:
+
+```bash
+$ oc create configmap all-translations \
+    --from-file=/<path_to>/allTranslations.json
+```
+
+3. Update your deployment configuration based on your installation method:
+
+[NOTE]
+----
+As shown in the following examples, we recommend that you use the same mount path for your allTranslations.json file and any other override files that you create, for example /opt/app-root/src/translations.
+----
+1. For an Operator-installed RHDH instance, update your Backstage custom resource (CR). For more information about configuring a CR, see Using the Red Hat Developer Hub Operator to run Developer Hub with your custom configuration.
+1. In the spec.application.extraFiles section, add the translations custom app configuration as shown in the following example:
+Backstage custom resource fragment
+
+```yaml
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: {product-custom-resource-type}
+spec:
+  application:
+    extraFiles:
+      mountPath: /opt/app-root/src/translations
+      configMaps:
+        - name: all-translations
+```
+
+2. For a Helm-installed RHDH instance, update your Developer Hub Backstage Helm chart to mount in the Developer Hub filesystem your files from the all-translations config map:
+1. In the Developer Hub Helm chart, go to Root Schema → Backstage chart schema → Backstage parameters → Backstage container additional volume mounts.
+2. Select Add Backstage container additional volume mounts and add the following values:
+mountPath:: /opt/app-root/src/translations
+name:: all-translations
+3. Add the translations to the Backstage container additional volumes in the Developer Hub Helm chart:
+name:: all-translations
+configMap:: 
+defaultMode:: 420
+name:: all-translations
+4. Add the i18n.overrides section to your custom Developer Hub app-config.yaml configuration file to load the translation override file:
+app-config.yaml fragment with the i18n.overrides field
+
+```yaml
+i18n:
+  overrides: # List of JSON translation files applied in order (last file wins). Each file can override or add translations for one or more plugins or locales.
+    - /opt/app-root/src/translations/all-translations.json
+```
+
+
+[NOTE]
+----
+Language selection is configured separately with the api:app/app-language extension. For more information, see Enable the localization framework in Developer Hub.
+----
+
+* Enable quick start localization in Developer Hub
+* Enabling sidebar menu items localization in Developer Hub
+
+#### Implement localization in custom plugins
+
+You can implement localization support in your custom RHDH plugins so that your plugins are accessible to a diverse, international user base and follow recommended best practices.
+
+This procedure is intended for plugin developers. Red Hat Developer Hub 2.1 uses the new front-end system, so you register plugin translations with TranslationBlueprint in your plugin code instead of the removed dynamicPlugins.frontend.<plugin>.translationResources configuration. Administrators do not need to add any app-config.yaml configuration to load plugin-provided translations.
+
+1. Create the following translation files in your plugin's src/translations/ directory:
+
+```json
+import { createTranslationRef } from "@backstage/core-plugin-api/alpha";
+
+export const myPluginMessages = {
+ page: {
+   title: "My Plugin",
+   subtitle: "Plugin description",
+ },
+ common: {
+   exportCSV: "Export CSV",
+   noResults: "No results found",
+ },
+ table: {
+   headers: {
+     name: "Name",
+     count: "Count",
+   },
+ },
+};
+
+export const myPluginTranslationRef = createTranslationRef({
+ id: "plugin.my-plugin",
+ messages: myPluginMessages,
+});
+```
+
+
+```json
+import { createTranslationMessages } from "@backstage/core-plugin-api/alpha";
+import { myPluginTranslationRef } from "./ref";
+
+const myPluginTranslationDe = createTranslationMessages({
+ ref: myPluginTranslationRef,
+ messages: {
+   "page.title": "Mein Plugin",
+   "page.subtitle": "Plugin-Beschreibung",
+   "common.exportCSV": "CSV exportieren",
+   "common.noResults": "Keine Ergebnisse gefunden",
+   "table.headers.name": "Name",
+   "table.headers.count": "Anzahl",
+ },
+});
+
+export default myPluginTranslationDe;
+```
+
+
+```json
+import { createTranslationMessages } from "@backstage/core-plugin-api/alpha";
+import { myPluginTranslationRef } from "./ref";
+
+const myPluginTranslationFr = createTranslationMessages({
+ ref: myPluginTranslationRef,
+ messages: {
+   "page.title": "Mon Plugin",
+   "page.subtitle": "Description du plugin",
+   "common.exportCSV": "Exporter CSV",
+   "common.noResults": "Aucun résultat trouvé",
+   "table.headers.name": "Nom",
+   "table.headers.count": "Nombre",
+ },
+});
+
+export default myPluginTranslationFr;
+```
+
+
+```json
+import { createTranslationResource } from "@backstage/core-plugin-api/alpha";
+import { myPluginTranslationRef } from "./ref";
+
+export const myPluginTranslations = createTranslationResource({
+ ref: myPluginTranslationRef,
+ translations: {
+   de: () => import("./de"),
+   fr: () => import("./fr"),
+ },
+});
+
+export { myPluginTranslationRef };
+```
+
+2. Create translation hooks file, as follows:
+
+```json
+import { useTranslationRef } from "@backstage/core-plugin-api/alpha";
+import { myPluginTranslationRef } from "../translations";
+
+export const useTranslation = () => useTranslationRef(myPluginTranslationRef);
+```
+
+3. Update your plugin components to replace hard-coded strings with translation calls as shown in the following example:
+
+```json
+const MyComponent = () => {
+ return (
+   <div>
+     <h1>My Plugin</h1>
+     <button>Export CSV</button>
+   </div>
+ );
+};
+```
+
+
+```json
+import { useTranslation } from '../hooks/useTranslation';
+
+const MyComponent = () => {
+ const { t } = useTranslation();
+
+ return (
+   <div>
+     <h1>{t('page.title')}</h1>
+     <button>{t('common.exportCSV')}</button>
+   </div>
+ );
+};
+```
+
+4. (Optional) If your content contains variables, use interpolation:
+
+```json
+// In your translation files
+'table.pagination.topN': 'Top {{count}} items'
+
+// In your component
+const { t } = useTranslation();
+const message = t('table.pagination.topN', { count: '10' });
+```
+
+5. (Optional) If your content contains dynamic translation keys (for example, from your plugin configuration):
+
+```json
+// Configuration object with translation keys
+const CARD_CONFIGS = [
+ { id: 'overview', titleKey: 'cards.overview.title' },
+ { id: 'details', titleKey: 'cards.details.title' },
+ { id: 'settings', titleKey: 'cards.settings.title' },
+];
+
+// In your component
+const { t } = useTranslation();
+
+const CardComponent = ({ config }) => {
+ return (
+   <div>
+     <h2>{t(config.titleKey as any)}</h2>
+     {/* Use 'as any' for dynamic keys */}
+   </div>
+ );
+};
+```
+
+6. Export the translation resource and reference from your plugin so that the translations module can use them:
+
+```typescript
+// Export your plugin
+export { myPlugin } from "./plugin";
+
+// Export translation resources
+export { myPluginTranslations, myPluginTranslationRef } from "./translations";
+```
+
+7. Register the plugin translations with TranslationBlueprint. Translations target the app plugin rather than your plugin, so wrap TranslationBlueprint in createFrontendModule({ pluginId: 'app' }) and export the module separately in your src/alpha.tsx file:
+
+```typescript
+import { TranslationBlueprint } from '@backstage/plugin-app-react';
+import { createFrontendModule } from '@backstage/frontend-plugin-api';
+import { myPluginTranslations } from './translations';
+
+const myPluginTranslationsExtension = TranslationBlueprint.make({
+  params: {
+    resource: myPluginTranslations,
+  },
+});
+
+export const myPluginTranslationsModule = createFrontendModule({
+  pluginId: 'app',
+  extensions: [myPluginTranslationsExtension],
+});
+```
+
+
+[IMPORTANT]
+----
+Keep the translations module export separate from your plugin's createFrontendPlugin definition. Translations that you add to your plugin's own extensions array do not load.
+----
+8. Enable automatic discovery of your translations module. Because the module targets pluginId: 'app', it is not discovered through your plugin's main entry point. Expose the module as the default export of a separate entry point so that Developer Hub loads it automatically, without requiring administrators to add any app-config.yaml configuration:
+1. Re-export the module as a default export from a dedicated file, for example src/myPluginTranslationsModuleExport.ts:
+
+```typescript
+export { myPluginTranslationsModule as default } from './alpha';
+```
+
+2. Add the new entry point to the exports and typesVersions sections of your package.json file:
+
+```json
+"exports": {
+    ".": "./src/index.ts",
+    "./alpha": "./src/alpha.tsx",
+    "./my-plugin-translations-module": "./src/myPluginTranslationsModuleExport.ts",
+    "./package.json": "./package.json"
+  },
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "typesVersions": {
+    "*": {
+      "alpha": [
+        "src/alpha.tsx"
+      ],
+      "my-plugin-translations-module": [
+        "src/myPluginTranslationsModuleExport.ts"
+      ],
+      "package.json": [
+        "package.json"
+      ]
+    }
+  }
+```
+
+
+[NOTE]
+----
+Module federation treats each entry point as a separate remote module. This separate entry point lets Developer Hub load your translations automatically without adding the module to the application's features array.
+----
+
+To verify your translations, create a test mock file. For example:
+
+Create the following test mock file src/test-utils/mockTranslations.ts:
+
+
+```json
+import { myPluginMessages } from "../translations/ref";
+
+function flattenMessages(obj: any, prefix = ""): Record<string, string> {
+ const flattened: Record<string, string> = {};
+ for (const key in obj) {
+   if (obj.hasOwnProperty(key)) {
+     const value = obj[key];
+     const newKey = prefix ? `${prefix}.${key}` : key;
+     if (typeof value === "object" && value !== null) {
+       Object.assign(flattened, flattenMessages(value, newKey));
+     } else {
+       flattened[newKey] = value;
+     }
+   }
+ }
+ return flattened;
+}
+
+const flattenedMessages = flattenMessages(myPluginMessages);
+
+export const mockT = (key: string, params?: any) => {
+ let message = flattenedMessages[key] || key;
+ if (params) {
+   for (const [paramKey, paramValue] of Object.entries(params)) {
+     message = message.replace(
+       new RegExp(`{{${paramKey}}}`, "g"),
+       String(paramValue),
+     );
+   }
+ }
+ return message;
+};
+
+export const mockUseTranslation = () => ({ t: mockT });
+```
+
+
+Update your tests as follows:
+
+
+```json
+import { mockUseTranslation } from "../test-utils/mockTranslations";
+
+jest.mock("../hooks/useTranslation", () => ({
+ useTranslation: mockUseTranslation,
+}));
+
+// Your test code...
+```
+
+
+#### Select a language
+
+Use the Appearance panel to select a language for RHDH. Supported languages include English (default), French, German, Italian, Japanese and Spanish.
+
+* You are logged in to the Developer Hub web console.
+* You have enabled the localization framework in your RHDH instance.
+
+1. From the Developer Hub web console, click the down arrow next to your profile name, then click Settings.
+2. From the Appearance panel, click the language dropdown to select your language of choice.
+![Language dropdown in the Appearance panel]
+
+### Localization best practices
+
+These best practices help ensure a robust, type-safe localization workflow with reliable deployment across all targeted languages.
+
+Do not modify original English strings:: This preserves the source of truth for all translators, preventing unexpected changes that would invalidate existing translations and ensuring consistency across all versions.
+Use flat dot notation in translation files:: Flat dot notation, for example page.title, follows the standard i18next library convention, which optimizes runtime lookups and keeps the actual translation values concise and easy to manage for translation services.
+Use nested objects in the reference file for TypeScript support:: This allows the TypeScript compiler to enforce structural type checking on your translation keys, catching errors during development rather than at runtime.
+Test with mocks to ensure translations work correctly:: This isolates the translation logic, guaranteeing the correct keys are passed and rendered without relying on a full environment setup or external translation files during unit testing.
+Add all languages to your application configuration:: This ensures that the RHDH application initializes and loads all necessary language resources at startup, making the locales immediately available for users to select in the UI.
+
+Common patterns for using translation functions include simple text, variables, and dynamic keys:
+
+
+

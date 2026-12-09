@@ -1,0 +1,12 @@
+# Upgrade
+
+## Upgrade
+
+Keep your Red Hat Developer Hub instance current by upgrading to the latest version to receive new features, security patches, and bug fixes.
+
+
+[IMPORTANT]
+----
+RHDH 2.1 introduces breaking changes that are not backward compatible, including a standalone Helm chart, the removal of bundled plugin wrappers, renamed container images, and renamed RBAC permissions. If you are moving from version 1.x to version 2.1, follow link:Migrating from Red Hat Developer Hub 1.10 to 2.1 for the required migration steps before you upgrade.
+----
+

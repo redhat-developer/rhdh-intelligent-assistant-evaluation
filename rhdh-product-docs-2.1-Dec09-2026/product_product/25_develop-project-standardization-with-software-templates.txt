@@ -1,0 +1,533 @@
+# Develop
+
+## Project standardization with software templates
+
+### Project standardization with software templates
+
+Use Software Templates in Red Hat Developer Hub to provide standardized project starter kits that improve developer productivity and ensure that new projects follow organizational standards.
+
+### Create new Software Templates
+
+To automate the setup of standardized environments for your developers, you must create a template definition. This definition allows RHDH to automate the repetitive tasks of repository creation and initial configuration.
+
+* You have added a custom Developer Hub application configuration.
+* You have a Git repository to store Software Template files.
+
+1. Create a directory in your Git repository for the Software Template.
+2. Create a file named template.yaml in that directory.
+3. In the template.yaml file, define the apiVersion, kind, and metadata to identify the starter kit in the software catalog.
+4. Add a spec section to define the parameters that a developer must provide when they use the Software Template.
+5. Define the steps required to generate the project, which can include fetch:template to retrieve the skeleton and publish:github to create the new repository.
+
+[IMPORTANT]
+----
+You must include TechDocs in your Software Templates to ensure that documentation is automatically generated for every new project created from the Software Template.
+----
+
+1. Inspect the template.yaml file to ensure the YAML syntax is valid.
+2. Confirm that the name and action fields are defined so the template is correctly recognized as a Scaffolder task.
+3. Check that the defined parameters match the variables used in your Software Template skeleton files.
+4. Navigate to the form playground at <instance_url>/create/template-form and test the Software Template configuration to confirm the fields and logic render as intended.
+
+### Use sample templates
+
+The scaffolder supports a defaultEnvironment configuration
+that provides default parameters and secrets to all templates.
+Use this configuration in your app-config.yaml file to reduce template complexity and improve security by centralizing common values.
+
+Example of an app-config.yaml configured for default parameters and secrets:: 
+
+```yaml
+scaffolder:
+  defaultEnvironment:
+    parameters:
+      githubOrg: my-org
+      defaultOwner: platform-team
+    secrets:
+      GITHUB_TOKEN: ${GITHUB_TOKEN}
+```
+
+
+
+[NOTE]
+----
+Default parameters are isolated in their own context to avoid naming conflicts.
+----
+
+Default parameters are accessible via ${{ environment.parameters.* }} in templates.
+
+Example of default parameters configuration for application deployment:: 
+
+```yaml
+spec:
+  parameters:
+    - title: Project details
+      required:
+        - name
+      properties:
+        name:
+          title: Name
+          type: string
+          description: Unique name for the new repository.
+
+  steps:
+    - id: fetch-base
+      name: Fetch skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }} # Resolves to frontend input value
+          owner: ${{ environment.parameters.defaultOwner }} # Resolves to defaultEnvironment.parameters.defaultOwner
+```
+
+
+Default secrets are resolved from environment variables and accessible via ${{ environment.secrets.* }} in template actions.
+
+Example of a default secret configuration:: 
+
+```yaml
+spec:
+  parameters:
+    - title: Project details
+      required:
+        - name
+      properties:
+        name:
+          title: Name
+          type: string
+          description: Unique name for the new repository.
+
+  steps:
+    - id: publish
+      name: Publish to GitHub
+      action: publish:github
+      input:
+        allowedHosts: ['github.com']
+        description: ${{ parameters.name }}
+        repoUrl: github.com?owner=${{ environment.parameters.githubOrg }}&repo=${{ parameters.name }}
+        token: ${{ environment.secrets.GITHUB_TOKEN }} # Resolves to defaultEnvironment.secrets.GITHUB_TOKEN
+```
+
+
+
+[IMPORTANT]
+----
+Secrets are automatically masked in logs. They are only available to backend actions, never exposed to the frontend.
+----
+
+### Publish template definitions to the catalog
+
+To allow developers to create new projects independently using your standards, you must publish the Software Template definition to the RHDH catalog. This registration makes the template a selectable option in the software creator interface.
+
+* If RBAC is enabled, you have a role with the following permissions: catalog.entity.create, catalog.location.create.
+* You have a Git repository to store Software Template files.
+
+1. Navigate to the Create page in the RHDH interface.
+2. Select Register Component.
+3. Enter the full URL to your template.yaml file in the Repository URL field.
+4. Click Analyze and then Import.
+
+1. Navigate to the Create page.
+2. Confirm that your new template is displayed in the list of available options.
+
+### Extend templates using conditional logic and external fetch capabilities
+
+Use advanced logic to create Software Templates that adapt to specific project requirements and user inputs. Advanced templating includes parameterization, conditional logic, and fetch-and-run capabilities.
+
+
+
+### Version Software Templates to track template updates and dependencies
+
+#### Version Software Templates to track template updates and dependencies
+
+Software Templates in Red Hat Developer Hub provide a streamlined way to create software components and publish them to different version control repositories such as Git.
+Platform engineers create and maintain Software Templates in Red Hat Developer Hub.
+
+#### Version Software Templates
+
+Version Software Templates by using the catalog:scaffolded-from and catalog:template:version custom actions to track template versions and the entities created from them.
+
+* You have added a custom Developer Hub application configuration.
+* The following dynamic plugins are enabled in your Backstage or my-rhdh-app-config file:
+* backstage-community-plugin-catalog-backend-module-scaffolder-relation-processor
+* backstage-plugin-notifications
+* backstage-plugin-notifications-backend
+
+1. Make sure the required plugins are enabled in your RHDH my-rhdh-app-config file or the Backstage custom resource (CR):
+
+```yaml
+dynamicPlugins:
+  plugins:
+    - package: ref://backstage-community-plugin-catalog-backend-module-scaffolder-relation-processor
+      enabled: true
+    - package: ref://backstage-plugin-notifications
+      enabled: true
+    - package: ref://backstage-plugin-notifications-backend
+      enabled: true
+```
+
+2. Modify the Software Template that you want to update.
+3. Complete one or both of the following tasks:
+4. Include the annotation in your template: Add the backstage.io/template-version annotation in your template metadata. When this annotation is present, it is automatically used to annotate your catalog entity and display a default version value.
+5. Pass the annotation as input to the action: This method takes precedence over the annotation in the template itself and allows the user running the template to specify the version.
+
+```yaml
+# ...
+- id: version-templateRef
+  name: Append the version of this template to the entityRef
+  action: catalog:template:version
+  input:
+    annotations:
+      backstage.io/template-version: ${{ parameters.version }}
+# ...
+```
+
+
+1. Create a catalog component using the updated Software Template. This step creates a new component in Backstage and optionally, pushes files to an external repository (for example, GitHub, GitLab).
+2. Check the component in the Catalog UI.
+1. On the Catalog page, locate the newly created catalog component.
+2. Verify that the backstage.io/template-version annotation is present in the entity. You can use INSPECT ENTITY and select YAML Raw or JSON Raw view to find the annotation in the component definition.
+3. Only if you have published the catalog component: Check the component file in the repository.
+1. If VIEW SOURCE is present in your UI: Click VIEW SOURCE to open the stored component file in the repository.
+2. Locate the file manually and verify that the backstage.io/template-version annotation is present.
+
+#### Enable update notifications
+
+Enable notification alerts for template version updates so that component owners are automatically notified when the Software Template used to generate their components is updated to a new version.
+
+* You have installed and configured the RHDH notification plugins:
+* backend: @backstage/plugin-notifications-backend
+* front-end: @backstage/plugin-notifications
+
+1. Open your RHDH app-config.yaml file.
+2. Add the following configuration to the scaffolder section to enable Software Template update notifications
+3. Optional: To customize the notification title and description, add the message block:
+
+```yaml
+scaffolder:
+  notifications:
+    templateUpdate:
+      enabled: true
+      message:
+        title: 'Custom title for $ENTITY_DISPLAY_NAME'
+        description: 'Custom description'
+```
+
+
+where:
+enabled:: Set to true to enable the notification. Default value is false.
+message:title:: Enter the notification title.
+message:description:: Enter the notification description.
+
+[NOTE]
+----
+The message:title and message:description fields support the $ENTITY_DISPLAY_NAME variable. The system replaces this variable with the title (or the name, if the title is missing) of the scaffolded entity.
+----
+
+1. Log in to your Red Hat Developer Hub instance.
+2. In the left navigation menu, verify that the Notifications item is displayed.
+3. Update the version of a Software Template and verify that the owner of a component scaffolded from that template receives a notification.
+
+#### Enable real-time notifications with the Signals plugin
+
+Enable the Signals plugin so that your team receives updates instantly in Red Hat Developer Hub (RHDH) instead of waiting for the next polling interval.
+
+Plugins such as Notifications poll for new events periodically, which can delay delivery by several seconds. Enabling Signals removes that delay so your team can act on workflow events, template updates, and other changes as they happen.
+
+* You have added a custom Developer Hub application configuration.
+* You have installed and enabled at least one plugin that uses Signals, such as the Notifications plugins:
+* backstage-plugin-notifications
+* backstage-plugin-notifications-backend
+
+1. Open your RHDH dynamic plugin configuration file.
+2. Add the Signals frontend and backend plugins:
+
+```yaml
+plugins:
+  - package: ref://backstage-plugin-signals
+    enabled: true
+  - package: ref://backstage-plugin-signals-backend
+    enabled: true
+```
+
+3. Optional: To let external systems send events into RHDH over HTTP, add the signals topic to the Events HTTP ingress endpoint (/api/events/http/signals) in your app-config.yaml file. Real-time notification delivery does not require this step:
+
+```yaml
+events:
+  http:
+    topics:
+      - signals
+```
+
+4. Save the configuration file and restart your RHDH instance.
+
+1. Log in to your Red Hat Developer Hub instance.
+2. Trigger an event from a plugin that uses Signals, such as updating a Software Template version.
+3. Verify that the update appears in the RHDH header without requiring a page refresh.
+
+### Track component provenance to map dependencies back to source templates
+
+#### Track component provenance to map dependencies back to source templates
+
+Track the dependency link between a generated entity and its source template to simplify lifecycle management.
+
+Platform engineers use custom actions within the Software Template scaffolding process to establish and track the dependency link between a generated entity (Component or Resource) and its source template. This relationship is called scaffolding provenance.
+
+Platform administrators use custom actions such as catalog:scaffolded-from and catalog:template:version in the Scaffolder backend module to track the template version and the corresponding entity version, which simplifies lifecycle management.
+
+#### Configure provenance annotations
+
+Modify the Software Template YAML definition to add provenance information during the scaffolding process.
+
+As a platform engineer, you must modify the Software Template YAML definition to ensure the required provenance information is added during the scaffolding process.
+
+* You have added a custom Developer Hub application configuration.
+
+1. Locate the Software Template object YAML file where you want to add the provenance information and add a step that uses the catalog:scaffolded-from action. This action links the resulting catalog entity back to the source template.
+2. Optional: To track the template version (for example, v1.0 versus v1.5), include the catalog:template:version action in the steps section. The following code block is an example to adding versioning action to the steps section:
+
+```yaml
+steps:
+  - id: create-provenance-annotation
+    name: Append the entityRef of this template to the entityRef
+    action: catalog:scaffolded-from
+  - id: create-version-annotation
+    name: Create Template Version Annotation
+    action: catalog:template:version
+    input:
+      templateVersion: ${{ parameters.version }}
+  - ... other steps ...
+```
+
+
+where:
+steps:input:templateVersion:: Reads the version parameter
+
+[NOTE]
+----
+The catalog:template:version action reads a version parameter defined in the template and applies it as an annotation to the resulting catalog entity.
+----
+3. In your Red Hat Developer Hub app-config.yaml file, configure the catalog.locations section to point to the Software Template that you want to add. You might need to add Template to the global catalog.rules.allow list or add a granular rule to the location to allow for Software Templates ingestion, as shown in the following example:
+
+```yaml
+# ...
+catalog:
+  locations:
+    - type: url
+      target: https://<repository_url>/example-template.yaml
+      rules:
+        - allow: [Template]
+# ...
+```
+
+
+where:
+catalog.locations.type:: Enter the url type if you are importing templates from a repository, such as GitHub or GitLab.
+catalog.locations.target:: Enter the URL for the template.
+catalog.locations.rules.allow:: Enter the Template rule to allow new Software Templates to be added to the catalog.
+
+After creating a component with the updated template, verify the provenance annotations in the resulting Catalog Entity YAML.
+
+1. In the Red Hat Developer Hub navigation menu, go to Catalog and locate the newly created catalog component.
+2. To view the underlying data that links the entity to the template, select the INSPECT ENTITY option.
+3. To verify provenance annotations, complete the following steps:
+1. Select the YAML Raw or JSON Raw view and verify the presence of the data item for the scaffoldedFrom link.
+2. Optional: If versioning was included, verify the presence of the backstage.io/template-version annotation.
+
+[NOTE]
+----
+If you publish the catalog component to an external repository (such as Git), the component file in that repository must also contain the backstage.io/template-version annotation.
+----
+
+#### View template dependencies in the catalog
+
+View all entities created from a specific Software Template to identify the complete dependency and impact map.
+
+As a developer, you can track which entities were created from a specific Software Template. When a platform engineer configures provenance on a template, you can quickly identify the complete dependency and impact map of that template by viewing all linked components and resources in the Catalog.
+
+1. In the Red Hat Developer Hub navigation menu, click Catalog, use the filters to find and select the Software Template you want to inspect.
+2. In the Software Template detail page, click the Dependencies tab. This view lists all catalog entities such as components, resources, and systems that reference this template, including any version information if configured.
+
+### Automate template lifecycle management
+
+#### Automate template lifecycle management
+
+Automatically apply template updates to all downstream repositories to maintain compliance without manual file comparisons.
+
+When Software Templates receive security updates or configuration changes, you can apply those updates to all downstream repositories automatically so that your applications remain compliant without manual file comparisons.
+
+Automated template lifecycle management maintains consistency by monitoring your source templates. When a template version changes, the scaffolder-relation-processor plugin identifies all entities provisioned from that template and creates a pull request (PR) or merge request (MR) containing the necessary file updates, additions, or deletions.
+
+#### Enable the scaffolder-relation-processor
+
+Configure the scaffolder-relation-processor plugin to synchronize Software Template changes to downstream repositories.
+
+To automate the synchronization of changes from Software Templates to your repositories, you must configure the plugin in your backend settings and ensure that your entities contain the required metadata.
+
+* You have added a custom Developer Hub application configuration.
+* You have configured GitHub or GitLab integrations in your RHDH app-config.yaml file.
+* Your scaffolded entities include the spec.scaffoldedFrom field referencing the source template.
+* Your entities include the backstage.io/managed-by-location annotation pointing to a valid GitHub or GitLab URL.
+
+1. Enable the template sync and notification plugins in your RHDH dynamic-plugins.yaml file:
+
+```yaml
+plugins:
+# Enables the core template synchronization logic
+  - package: ref://backstage-community-plugin-catalog-backend-module-scaffolder-relation-processor
+    enabled: true
+# Required only if you want to receive notifications for new pull requests
+  - package: ref://backstage-plugin-notifications
+    enabled: true
+```
+
+2. Open your RHDH app-config.yaml file.
+3. Configure the pull request (PR) feature by adding the following configuration:
+
+```yaml
+scaffolder:
+  pullRequests:
+    templateUpdate:
+      enabled: true
+```
+
+4. Optional: Enable notifications to alert entity owners when a PR is created:
+
+```yaml
+scaffolder:
+  notifications:
+    templateUpdate:
+      enabled: true
+```
+
+5. Restart the Red Hat Developer Hub instance to apply the changes.
+
+1. Update the version of a source template in its repository.
+2. Navigate to a repository scaffolded from that template.
+3. Confirm that a new pull request named [component-name]/template-upgrade-v[version] exists.
+
+#### Template sync limitations
+
+Review reviewer assignment, variable resolution limitations, and other details to troubleshoot the synchronization process.
+
+Review the following details to troubleshoot or refine the synchronization process.
+
+Reviewer assignment:: The plugin automatically assigns a reviewer if the entity owner is a User entity with a defined VCS login.
+* GitHub: Requires the github.com/user-login annotation.
+* GitLab: Requires the gitlab.com/user-login annotation.
+
+If the owner is a Group, the plugin creates the PR without an assigned reviewer.
+Variable resolution limitations:: The synchronization engine uses regex matching to resolve template variables such as ${{ values.name }}. You must manually review PRs because:
+* Variables that do not match keys in the scaffolded repository remain in raw template syntax.
+* Conditional Jinja2 blocks ({% if %}) are stripped, which might cause unexpected formatting.
+* Complex nested structures might not resolve correctly.
+Error handling:: If a PR fails to create due to credential issues or network errors, the plugin:
+* Logs the error in the backend.
+* Sends a failure notification to the entity owner (if notifications are enabled).
+* Skips the sync if no file differences are detected between the template and the repository.
+
+#### Template synchronization and notification outcomes
+
+Review the behavior for each combination of pull request creation and notification settings.
+
+You can enable pull requests and notifications independently. The following table describes the behavior for each configuration combination:
+
+
+
+
+[NOTE]
+----
+If PR creation fails, the plugin sends a notification containing error details instead of the custom message.
+----
+
+### Standardized project generation with software templates
+
+#### Standardized project generation with software templates
+
+Use Software Templates in Red Hat Developer Hub to provide standardized project starter kits that improve developer productivity and ensure that new projects follow organizational standards.
+
+#### Run Software Templates from the UI
+
+You can use Software Templates in RHDH to automate the project setup process to reduce manual configuration and errors for developers. These Software Templates are part of the Backstage Scaffolder system.
+
+A Software Template consists of a YAML file with the following elements:
+
+Metadata:: Names and describes the template so developers can find the correct starter kit in the catalog.
+Parameters:: Define the specific information developers must provide, such as the project name or owner.
+Steps:: Sequence of steps that the system performs to build the project, which can include fetching a repository skeleton, injecting parameters, and publishing the code to a Git provider.
+
+#### Browse available templates
+
+This sample Software Template defines project parameters and publishes the generated code to a GitHub repository.
+
+
+```yaml
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: basic-node-service
+  title: Basic Node.js Service
+  description: A starter kit for a standardized Node.js microservice.
+  tags:
+    - nodejs
+    - recommended
+spec:
+  owner: platform-team
+  type: service
+  parameters:
+    - title: ProjectDetails
+      required:
+        - name
+        - owner
+      properties:
+        name:
+          title: Name
+          type: string
+          description: Unique name for the new repository.
+        owner:
+          title: Owner
+          type: string
+          description: The group responsible for this component.
+          ui:field: OwnerPicker
+          ui:options:
+            allowedKinds:
+              - Group
+  steps:
+    - id: fetch-base
+      name: Fetch Skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          owner: ${{ parameters.owner }}
+    - id: publish
+      name: Publish to GitHub
+      action: publish:github
+      input:
+        allowedHosts: ['github.com']
+        description: This is ${{ parameters.name }}
+        repoUrl: github.com?owner=my-org&repo=${{ parameters.name }}
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps['publish'].output.remoteUrl }}
+```
+
+
+#### Publish template definitions to the catalog
+
+To allow developers to create new projects independently using your standards, you must publish the Software Template definition to the RHDH catalog. This registration makes the template a selectable option in the software creator interface.
+
+* If RBAC is enabled, you have a role with the following permissions: catalog.entity.create, catalog.location.create.
+* You have a Git repository to store Software Template files.
+
+1. Navigate to the Create page in the RHDH interface.
+2. Select Register Component.
+3. Enter the full URL to your template.yaml file in the Repository URL field.
+4. Click Analyze and then Import.
+
+1. Navigate to the Create page.
+2. Confirm that your new template is displayed in the list of available options.
+

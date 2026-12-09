@@ -1,0 +1,35 @@
+{
+  "timestamp": "2026-12-08T23:01:03.213480+00:00",
+  "quality_score": 0.8239400456986324,
+  "quality_metrics": {
+    "custom:answer_correctness": {
+      "mean": 0.90912,
+      "count": 500,
+      "weight": 0.5
+    },
+    "ragas:faithfulness": {
+      "mean": 0.7387600913972648,
+      "count": 500,
+      "weight": 0.5
+    }
+  },
+  "extra_metrics": {
+    "ragas:context_precision_without_reference": {
+      "mean": 0.8682705429362789,
+      "count": 500
+    },
+    "ragas:context_recall": {
+      "mean": 1.0,
+      "count": 500
+    },
+    "ragas:context_relevance": {
+      "mean": 0.999,
+      "count": 500
+    }
+  },
+  "agent_latency_stats": null,
+  "agent_token_stats": null,
+  "warnings": [
+    "WARNING: Quality score metrics ['ragas:context_precision', 'custom:tool_eval'] were excluded from quality score computation. Reason: Not found in evaluation results."
+  ]
+}

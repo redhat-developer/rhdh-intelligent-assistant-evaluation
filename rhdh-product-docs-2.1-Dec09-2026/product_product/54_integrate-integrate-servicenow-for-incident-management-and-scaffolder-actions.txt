@@ -1,0 +1,338 @@
+# Integrate
+
+## Integrate ServiceNow for incident management and scaffolder actions
+
+### ServiceNow custom actions in Red Hat Developer Hub
+
+Integrate ServiceNow with Red Hat Developer Hub to manage ServiceNow records by using Scaffolder actions and view ServiceNow data on entity pages.
+
+In Red Hat Developer Hub, you can use ServiceNow custom actions to fetch and register resources within the catalog.
+
+The custom actions in Developer Hub help you automate the management of records. By using the custom actions, you can:
+
+* Create, update, or delete a record
+* Retrieve information about a single record or many records
+
+The ServiceNow custom actions plugin is community-sourced.
+
+### ServiceNow entity linking methods
+
+To view and manage ServiceNow incidents directly in Red Hat Developer Hub (RHDH), you must link an entity to your ServiceNow records. Linking ensures that incident data is accurately synchronized and visible within the relevant component or system.
+
+Red Hat Developer Hub provides two methods for linking these entities. You can choose the method that best fits your organization&#8217;s security requirements and your ability to modify the ServiceNow schema.
+
+#### Direct mapping (Backstage Entity ID column)
+
+The default method requires adding a custom column named backstage_entity_id to your ServiceNow incident table. You then manually or programmatically assign the specific RHDH entity reference (for example, component:default/my-service) to this column in ServiceNow.
+
+* Advantages:
+* Highly secure and precise
+* Ensures data is only exposed to the intended entity
+* Limitations:
+* Requires a schema change in ServiceNow
+* Requires manual data entry for each incident
+
+#### Flexible mapping (Custom column mapping)
+
+The flexible mapping approach is an opt-in feature that allows you to use any existing column in your ServiceNow incident table to link to RHDH entities. Instead of creating a new column, you configure the ServiceNow plugin to look at an existing field (such as short_description, cmdb_ci, or a custom organizational ID) to match the entity.
+
+* Advantages:
+* Does not require ServiceNow schema changes
+* Faster to implement for organizations with strict ServiceNow governance
+* Limitations:
+* Requires careful configuration to ensure that the search criteria in the chosen column are unique enough to prevent displaying unrelated incidents
+
+#### Comparison of linking methods
+
+
+
+### Enable ServiceNow custom actions plugin in Red Hat Developer Hub
+
+To use ServiceNow custom actions, you must first activate the plugin.
+
+* Red Hat Developer Hub is installed and running.
+* You have created a project in the Developer Hub.
+
+1. Add a package with plugin name and update the disabled field in your dynamic-plugins.yaml file as follows:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-servicenow:<tag>
+    disabled: false
+```
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+1. Find your Backstage version in the RHDH release notes preface.
+2. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+
+[NOTE]
+----
+The default configuration for a plugin is extracted from the dynamic-plugins.default.yaml file, however, you can use a pluginConfig entry to override the default configuration.
+----
+2. Set the following variables in your app-config.yaml file to access the custom actions:
+
+```yaml
+servicenow:
+  # The base url of the ServiceNow instance.
+  baseUrl: ${SERVICENOW_BASE_URL}
+  # The username to use for authentication.
+  username: ${SERVICENOW_USERNAME}
+  # The password to use for authentication.
+  password: ${SERVICENOW_PASSWORD}
+```
+
+### Configure the ServiceNow plugin in the ConfigMap
+
+Update the Red Hat Developer Hub ConfigMap to enable the ServiceNow backend, frontend, and Scaffolder actions. This configuration defines the connection parameters and UI components required to integrate ServiceNow with your software catalog.
+
+* You have provisioned a custom configuration by following the steps in Provisioning and using your custom Developer Hub configuration, including the section on authoring a custom dynamic-plugins.yaml file.
+* You have administrator access to an Red Hat OpenShift Container Platform cluster.
+* Red Hat Developer Hub is installed on the cluster.
+
+1. Open your Red Hat Developer Hub ConfigMap for editing.
+2. Add the ServiceNow backend and frontend plugin packages to the dynamic-plugins.yaml section, including the connection and UI configuration:
+
+```yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: rhdh-plugin-config
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      # -----------------------------------------------------------------
+      # ... Your pre-existing custom dynamic plugins would be listed here
+      # -----------------------------------------------------------------
+
+      # ServiceNow Backend Plugin
+      - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-servicenow-backend:<tag>'
+        disabled: false
+        pluginConfig:
+          servicenow:
+            instanceUrl: ${SERVICENOW_BASE_URL}
+            basicAuth:
+              username: ${SERVICENOW_USERNAME}
+              password: ${SERVICENOW_PASSWORD}
+
+      # ServiceNow Scaffolder Module / Actions
+      - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-servicenow:<tag>'
+        disabled: false
+        pluginConfig:
+          servicenow:
+            baseUrl: ${SERVICENOW_BASE_URL}
+            username: ${SERVICENOW_USERNAME}
+            password: ${SERVICENOW_PASSWORD}
+
+      # ServiceNow Frontend Plugin
+      - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-servicenow:<tag>'
+        disabled: false
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+3. Find your Backstage version in the RHDH release notes preface.
+4. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+5. Save the changes to the ConfigMap.
+6. Wait for the RHDH Operator to redeploy the pods. The plugins are available once the pods are in a Running state.
+
+### Link ServiceNow tickets to catalog entities
+
+The ServiceNow integration in Red Hat Developer Hub uses software catalog annotations to associate entities with ServiceNow records. By defining these identifiers, the ServiceNow plugin can retrieve and display relevant tickets and incidents directly within the component dashboard.
+
+* The ServiceNow plugin is installed and configured in your Red Hat Developer Hub instance.
+* You have the unique identifier (such as a Service ID or Category) for the ServiceNow resource you want to link.
+
+1. Open the catalog-info.yaml file of the component you want to link to ServiceNow.
+2. Add the servicenow.com/service-id annotation to the metadata.annotations section.
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: example-component
+  annotations:
+    servicenow.com/service-id: <your-service-id>
+```
+
+servicenow.com/<field-name>:: Annotation pattern for linking to ServiceNow records. Replace <field-name> with any ServiceNow table column name (such as service-id, category, company). The servicenow.com/ prefix enables the ServiceNow tab. You can add multiple annotations to filter by different fields.
+3. Optional: If your organization uses different categories to filter tickets, you can also add the category annotation:
+
+```yaml
+metadata:
+  annotations:
+    servicenow.com/category: "software"
+```
+
+metadata.annotations.servicenow.com/category:: Specifies the ServiceNow category used to filter the displayed incidents.
+4. Save the changes to catalog-info.yaml and commit them to your repository.
+5. If the changes do not appear automatically, manually refresh the entity in the Red Hat Developer Hub catalog.
+
+1. Log in to your Red Hat Developer Hub and navigate to the Catalog.
+2. Select the component you updated.
+3. Select the ServiceNow tab.
+4. Confirm that the tab displays ServiceNow tickets or incidents associated with the provided ID.
+
+### Use ServiceNow scaffolder actions in software templates
+
+Add ServiceNow actions to your software templates to automate the creation, retrieval, and modification of ServiceNow records during the software scaffolding process.
+
+* You have configured the ServiceNow instance parameters in the Red Hat Developer HubConfigMap or app-config.yaml file.
+* You have the required permissions to edit Software Templates in the source repository.
+* You have registered the Software Template in the Red Hat Developer Hub catalog.
+
+1. Open your software template YAML file.
+2. In the spec.steps section, add the ServiceNow action that corresponds to your goal.
+3. Define the tableName and the requestBody containing the fields to populate or modify. The following example demonstrates how to use the servicenow:now:table:createRecord action to generate an incident ticket:
+
+```yaml
+steps:
+  - id: create-incident
+    name: Create ServiceNow Incident
+    action: servicenow:now:table:createRecord
+    input:
+      tableName: incident
+      requestBody:
+        short_description: "Printer is offline"
+        description: "The office printer is not accessible via the network"
+        severity: "3"
+```
+
+4. Optional: To perform other operations, use the appropriate action ID and parameters:
+
+
+[TIP]
+----
+To view the full schema and all available ServiceNow actions for your specific installation, navigate to Create > Installed Actions in the Red Hat Developer Hub interface.
+----
+
+### ServiceNow configuration parameters
+
+The ServiceNow integration uses configuration parameters to connect Red Hat Developer Hub to your ServiceNow instance. These parameters define the instance URL and authentication method. The front-end plugin provides the ServiceNow entity tab.
+
+#### ServiceNow backend configuration
+
+Configure the ServiceNow backend plugin with these parameters in the app-config.yaml file or the dynamic-plugins.yaml section of the Red Hat Developer Hub ConfigMap.
+
+
+
+#### ServiceNow scaffolder configuration
+
+The ServiceNow Scaffolder module requires a separate configuration block. It uses baseUrl instead of instanceUrl.
+
+
+
+#### Authentication examples
+
+The following examples demonstrate how to structure different authentication methods in your configuration.
+
+#### Basic authentication example
+
+
+```yaml
+servicenow:
+  baseUrl: ${SERVICENOW_PROD_URL}
+  username: ${SERVICENOW_USER}
+  password: ${SERVICENOW_PASS}
+```
+
+
+#### OAuth with client credentials
+
+
+```yaml
+servicenow:
+  instanceUrl: ${SERVICENOW_INSTANCE_URL}
+  oauth:
+    grantType: client_credentials
+    clientId: ${SERVICENOW_CLIENT_ID}
+    clientSecret: ${SERVICENOW_CLIENT_SECRET}
+```
+
+
+#### OAuth with password grant
+
+
+```yaml
+servicenow:
+  instanceUrl: ${SERVICENOW_INSTANCE_URL}
+  oauth:
+    grantType: password
+    clientId: ${SERVICENOW_CLIENT_ID}
+    clientSecret: ${SERVICENOW_CLIENT_SECRET}
+    username: ${SERVICENOW_USER}
+    password: ${SERVICENOW_PASS}
+```
+
+
+#### ServiceNow front-end tab
+
+When you enable the ServiceNow front-end plugin, its entity-content extension adds a ServiceNow tab at /servicenow on catalog entity pages with a servicenow.com/ annotation.
+
+
+[IMPORTANT]
+----
+Old front-end system (OFS) configuration examples do not apply to Red Hat Developer Hub 2.1. The new front-end system removes the dynamicPlugins.frontend configuration, and some options might not have direct replacements. You do not wire the ServiceNow tab manually with entityTabs or mountPoints.
+For documented configuration changes, see Configuration key mapping from old to new front-end system.
+If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+To add the annotation to a catalog entity, see Link ServiceNow tickets to catalog entities.
+
+### Supported ServiceNow custom actions in Red Hat Developer Hub
+
+The ServiceNow custom actions enable you to manage records in the Red Hat Developer Hub.
+
+The custom actions support the following HTTP methods for API requests:
+
+* GET: Retrieves specified information from a specified resource endpoint
+* POST: Creates or updates a resource
+* PUT: Modify a resource
+* PATCH: Updates a resource
+* DELETE: Deletes a resource
+[GET] servicenow:now:table:retrieveRecord:: 
+Retrieves information of a specified record from a table in the Developer Hub.
+The following table describes the input parameters:
+
+The following table describes the output parameters:
+[GET] servicenow:now:table:retrieveRecords:: 
+Retrieves information about multiple records from a table in the Developer Hub.
+The following table describes the input parameters:
+
+The following table describes the output parameters:
+[POST] servicenow:now:table:createRecord:: 
+Creates a record in a table in the Developer Hub.
+The following table describes the input parameters:
+
+The following table describes the output parameters:
+[PUT] servicenow:now:table:modifyRecord:: 
+Modifies a record in a table in the Developer Hub.
+The following table describes the input parameters:
+
+The following table describes the output parameters:
+[PATCH] servicenow:now:table:updateRecord:: 
+Updates a record in a table in the Developer Hub.
+The following table describes the input parameters:
+
+The following table describes the output parameters:
+[DELETE] servicenow:now:table:deleteRecord:: 
+Deletes a record from a table in the Developer Hub.
+The following table describes the input parameters:
+

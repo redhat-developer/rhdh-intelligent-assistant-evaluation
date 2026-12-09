@@ -1,0 +1,61 @@
+# Plan
+
+## Plan your deployment architecture and scale
+
+### Plan your deployment architecture and scale
+
+Choose the right deployment method, assign compute and storage resources, and establish performance baselines before installing Red Hat Developer Hub. Architecture decisions made during planning affect cluster resource use, database resilience, and future scaling capacity.
+
+### Sizing requirements for cluster resource provisioning
+
+#### Sizing requirements for cluster resource provisioning
+
+Find the CPU, memory, and storage requirements for Red Hat Developer Hub application pods, databases, and Operator components. Correct resource provisioning prevents out-of-memory failures and ensures the platform meets target response times under expected user loads.
+
+#### Compute and storage resource guidelines
+
+Plan infrastructure resources for Red Hat Developer Hub deployments using sizing requirements for the application, database, and Operator.
+
+Table 1 lists the sizing requirements for installing and running Red Hat Developer Hub, including Developer Hub application, database components, and Operator.
+Table 2 lists recommended sizing requirements for external PostgreSQL deployment based on the deployment scale.
+
+
+
+
+
+Table 3 lists recommended PostgreSQL performance tuning parameters based on the deployment scale for an external PostgreSQL deployment.
+Set shared_buffers to approximately 1/4 of the allocated database memory and effective_cache_size to approximately 1/2 of the allocated database memory.
+For more information, see the PostgreSQL tuning guide.
+
+
+
+
+[NOTE]
+----
+Using an external PostgreSQL instance is recommended for production deployments.
+----
+
+### Compare the Helm chart and Operator deployment methods
+
+#### Compare the Helm chart and Operator deployment methods
+
+Evaluate the Helm chart and Operator installation methods to select the approach that matches your platform capabilities and operational model. The deployment method determines how you manage upgrades, configure high availability, and integrate with cluster lifecycle tools.
+
+#### Pros and cons of each deployment method
+
+When planning your Red Hat Developer Hub deployment, you must choose between the Helm chart and Operator installation methods. Use the following table to choose the method that aligns with your operational model and team capabilities:
+
+
+
+Both installation methods are fully supported by Red Hat. Choose the method that best matches your operational priorities, platform requirements, and team expertise.
+
+For detailed installation instructions, see Installing Red Hat Developer Hub on OpenShift Container Platform.
+
+### Scale your deployment using enterprise performance benchmarks
+
+#### Scale your deployment using enterprise performance benchmarks
+
+Apply enterprise-scale benchmarks to plan resource allocation for growing catalog sizes and concurrent user loads. Benchmark data enables capacity planning that matches infrastructure investment to actual usage patterns and growth projections.
+
+# Install
+

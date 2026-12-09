@@ -1,0 +1,10 @@
+# Secure
+
+## Secure
+
+Manage authentication and authorization in Red Hat Developer Hub to control user access, verify identities, and enforce role-based policies.
+
+You can enable authentication in Red Hat Developer Hub to allow users to sign in using credentials from an external identity provider, such as RHBK, GitHub, or Microsoft Azure, and provision user and group data to the software catalog.
+
+Red Hat Developer Hub (RHDH) administrators can use role-based access control (RBAC) to manage authorizations of other users by defining roles, permissions, and policies for users and groups.
+

@@ -1,0 +1,560 @@
+# Troubleshoot
+
+## Troubleshoot plugin and workflow deployment errors to resume automation
+
+### Troubleshoot plugin and workflow deployment errors to resume automation
+
+Diagnose and resolve deployment errors in plugins and serverless workflows to restore automation capabilities.
+
+### Troubleshoot pod startup failures
+
+To ensure successful pod startup during a RHDH upgrade, update Orchestrator plugin versions to match the RHDH 1.8.6 configuration (version 1.8.12). This update enables the Orchestrator to automatically infer integrity hashes and prevents configuration errors.
+
+* You have an Operator-backed instance of RHDH 1.8.5 with Orchestrator 1.8.9.
+* You encounter the following error when upgrading to RHDH 1.8.6:
+
+```terminal
+InstallException: No integrity hash provided for Package @redhat/backstage-plugin-orchestrator@1.8.9
+```
+
+
+1. Edit the dynamic-plugins ConfigMap to update the Orchestrator plugin version to 1.8.12:
+
+```terminal
+$ oc edit configmap dynamic-plugins-rhdh -n <your_namespace>
+```
+
+2. Update the plugin versions in the ConfigMap:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dynamic-plugins-rhdh
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      - package: "@redhat/backstage-plugin-orchestrator@1.8.12"
+        disabled: false
+      - package: "@redhat/backstage-plugin-orchestrator-backend-dynamic@1.8.12"
+        disabled: false
+        dependencies:
+          - ref: sonataflow
+      - package: "@redhat/backstage-plugin-scaffolder-backend-module-orchestrator-dynamic@1.8.12"
+        disabled: false
+      - package: "@redhat/backstage-plugin-orchestrator-form-widgets@1.8.12"
+        disabled: false
+```
+
+3. Save and close the ConfigMap. The RHDH pods restart automatically.
+
+1. Monitor the status of the RHDH pods to ensure they restart:
+
+```terminal
+$ oc get pods -w
+```
+
+2. Verify that all RHDH pods are in Running status with no errors.
+
+### Troubleshoot a pod startup failure after enabling a plugin
+
+If the RHDH pod fails to start after enabling a plugin, you can inspect the pod logs and configure the required environment variables.
+
+1. Inspect your RHDH pod logs to identify if the plugin requires specific environment variables or additional configuration, for example:
+
+```terminal
+Plugin '<PLUGIN_NAME>' threw an error during startup, waiting for X other plugins to finish before shutting down the process. Plugin '<PLUGIN_NAME>' startup failed; caused by Error: Missing required config value at '<concretePluginRequiredVariable.name>' in 'app-config.local.yaml' type="initialization"
+```
+
+2. Verify the required configuration by inspecting the dynamic-plugins.default.yaml file that lists the required environment variables for each plugin.
+The variables for each plugin are in the format of ${PLUGIN_VARIABLE_NAME}.
+3. If any required environment variables are missing, set the environment variables by using a secret. For example:
+
+```yaml
+kind: Secret
+apiVersion: v1
+metadata:
+  name: rhdh-secrets
+  labels:
+    backstage.io/kubernetes-id: developer-hub
+data:
+  PLUGIN_VARIABLE_NAME: 'dummy-value'
+type: Opaque
+```
+
+4. Mount the secret:
+1. If you deployed RHDH by using the Operator, update your Backstage CR, as follows:
+
+```yaml
+spec:
+  application:
+    extraEnvs:
+      secrets:
+        - name: rhdh-secrets
+```
+
+2. If you deployed RHDH by using the Helm chart, add the name of the Developer Hub rhdh-secrets secret to the extraEnvFrom field in your Helm chart values. For example:
+
+```yaml
+extraEnvFrom:
+  - secretRef:
+      name: rhdh-secrets
+```
+
+
+### Restore workflow visibility by removing duplicate entries
+
+To restore clear workflow visibility in the Orchestrator UI, identify workflows that share the same ID and assign unique identifiers. When you deploy multiple versions with distinct IDs, you remove duplicate entries and maintain accurate workflow tracking.
+
+* You have administrator access to the RHDH instance.
+* You have access to the workflow definitions and deployment manifests.
+
+1. Identify duplicate workflows in the Orchestrator UI:
+1. Navigate to the Orchestrator plugin in RHDH.
+2. Review the workflow list for entries that appear multiple times with the same workflow name.
+3. Note the version information displayed in the version column of the workflow list and on the workflow details page to distinguish between duplicate entries.
+
+[NOTE]
+----
+The version column displays metadata from the workflow definition, retrieved from the Data Index GraphQL schema. This information helps you identify which workflows share the same ID but does not prevent the duplicate entries. If a workflow definition does not specify a version, the field appears empty in the UI. Duplicate entries can occur when you deploy the same workflow ID to different runtime servers over time, because the Data Index records all executions.
+----
+2. Verify the workflow IDs in your workflow definitions:
+1. Locate the workflow definition files (.sw.yaml or .sw.json files).
+2. Check the id field in each workflow definition.
+3. Identify workflows that use the same id value, even if they have different version values.
+4. Review the version field in each workflow definition to understand how workflows appear in the UI.
+
+Example of problematic workflow definitions:
+
+```yaml
+# First deployment
+id: customer-onboarding
+version: "1.0"
+name: Customer Onboarding
+
+# Second deployment (causes duplicate)
+id: customer-onboarding
+version: "2.0"
+name: Customer Onboarding
+```
+
+3. Determine which workflow version to retain:
+1. Review the workflow instances and their execution history.
+2. Identify which version is currently in active use.
+3. Check for any running instances of older versions that must complete before removal.
+4. Update workflow definitions with unique IDs:
+1. For the new workflow version, modify the id field to include a version identifier:
+
+```yaml
+id: customer-onboarding-v2
+version: "2.0"
+name: Customer Onboarding
+```
+
+2. Maintain the original workflow ID for the current deployment.
+3. Build and deploy the updated workflow definition.
+5. Remove outdated workflow deployments:
+1. After confirming the new workflow operates correctly, remove the old workflow deployment.
+2. Verify that all instances of the old workflow have completed.
+3. Delete the workflow resources from your cluster:
+
+```bash
+oc delete sonataflow <old-workflow-name> -n <workflow-namespace>
+```
+
+
+[NOTE]
+----
+Deleting the workflow deployment removes it from the cluster but preserves historical execution records in the Data Index. Users can still view past workflow runs in RHDH.
+----
+6. Clean historical data if necessary:
+
+If duplicate entries persist in the UI after you remove the workflow deployments, the Data Index database has historical records from earlier workflow executions. These records preserve the execution history of workflows that ran on different runtime servers over time.
+
+[IMPORTANT]
+----
+Back up your workflow execution records before you remove historical data from the Data Index database. Removing this data permanently prevents access to past execution records.
+----
+1. Connect to the Data Index database to verify the duplicate entries.
+2. Query the workflow definitions to identify duplicate entries:
+
+```sql
+SET search_path TO "sonataflow-platform-data-index-service";
+SELECT id, version, name FROM definitions;
+```
+
+3. Evaluate whether to remove the historical data.
+You can keep the historical data to retain past workflow execution records, which allows you to view the execution history and results of completed workflow instances.
+Alternatively, contact your system administrator or Red Hat Support for guidance on safely removing historical duplicate entries from the Data Index without affecting active workflow operations.
+
+1. Navigate to the Orchestrator plugin in RHDH.
+2. Confirm that the UI shows only one entry for each workflow.
+3. Verify that the version information displays correctly for each workflow.
+4. Test workflow execution to confirm the correct version runs.
+
+### Troubleshooting workflow deployments
+
+Identify and resolve issues related to plugin visibility, pipeline execution, or resource synchronization.
+
+1. Visibility issues
+Missing Orchestrator plugin:: If Orchestrator features do not appear in RHDH, make sure you have updated the RHDH Helm chart with the required plugins.
+Software templates not appearing:: Make sure the orchestrator-software-templates chart is installed and the orchestrator-auth-secret exists in the correct namespace.
+2. Pipeline failure (CI)
+GitHub or GitLab actions failure:: The GitOps automation includes a GitHub Action or GitLab CI step that creates a PipelineRun manifest from a PipelineRun template. Examine the failed GitHub or GitLab actions logs. Failures often occur due to invalid Git credentials or misconfigured runner permissions. You can also create the PipelineRun file manually to bypass automation issues.
+Build or push issues:: Check the CI tab in the RHDH Catalog.
+
+If RHDH does not display the status, use the OpenShift Container Platform console to monitor pipeline instances and triggered jobs. Navigate to Pipelines &gt; PipelineRuns for detailed logs.
+
+If the Tekton pipeline fails during the build or push stages:
+* Verify that your Quay.io robot account has Write permissions.
+* Ensure the docker-registry-credentials secret exists in the rhdh namespace.
+3. Resource visibility and Sync issues (CD)
+Pipeline succeeds but workflows are missing:: If the CI pipeline succeeds but the workflow does not appear in the CD tab:
+* Make sure the target namespace is labeled for Argo CD:
+
+```terminal
+$ oc label ns <target_namespace> rhdh.redhat.com/argocd-namespace=true
+```
+
+* Make sure the ArgoCD ServiceAccount has the required permissions to manage resources in the rhdh namespace.
+Argo CD sync failure:: If resources appear but remain in an OutOfSync state, click Refresh in the Argo CD UI or verify that the AppProject exists in the orchestrator-gitops namespace.
+PostgreSQL authentication failures in Argo CD:: If the Orchestrator fails to connect to the PostgreSQL database when you deploy by using Argo CD, the failure is often due to a mismatch in password generation.
+
+The Orchestrator Helm chart uses the Helm lookup function to check for an existing PostgreSQL secret. Because Argo CD uses helm template to render manifests, it cannot query the live cluster. Consequently, the chart generates a new, random password instead of retrieving the existing one, resulting in an authentication failure.
+
+To resolve this failure, you must complete the following steps:
+1. Create the database secret manually with the correct credentials:
+
+```bash
+$ kubectl create secret generic <backstage-postgresql-svcbind-postgres> --from-literal=password=<your_password>
+```
+
+2. Update your Helm configuration (for example, in values.yaml) to disable automatic service binding generation:
+
+```yaml
+postgresql:
+  serviceBindings:
+    enabled: false
+  auth:
+    username: postgres
+    database: backstage
+    existingSecret: backstage-postgresql-svcbind-postgres
+    secretKeys:
+      adminPasswordKey: password
+      userPasswordKey: password
+```
+
+3. Sync the application in Argo CD to apply the changes.
+
+### Diagnose serverless workflow issues
+
+#### Diagnose serverless workflow issues
+
+Use the following information to diagnose and resolve serverless workflow and visibility issues.
+
+#### Troubleshoot HTTP error codes
+
+Workflow operations fail when a service endpoint returns an HTTP error code. The user interface displays the HTTP code and error message.
+
+The following table lists common HTTP errors encountered during workflow execution:
+
+
+
+* HTTP status codes reference
+
+#### Troubleshoot common deployment errors
+
+Use these steps to diagnose and resolve common workflow deployment, connectivity, or configuration failures.
+
+1. If the workflow operation fails, examine the container log of the specific workflow instance to determine the cause by running the following command:
+
+```terminal
+$ oc logs my-workflow-xy73lj
+```
+
+2. If the workflow fails to reach an HTTPS endpoint, check the pod log for an SSL certificate verification failure. This occurs if the target endpoint uses a Certificate Authority (CA) that the workflow cannot verify. The resulting error resembles the following:
+
+```yaml
+sun.security.provider.certpath.SunCertPathBuilderException - unable to find valid certification path to requested target
+```
+
+3. To resolve the SSL certificate error, load the additional CA certificate into the running workflow container.
+
+#### Troubleshoot cross-namespace configuration
+
+Use this procedure to resolve configuration and deployment failures when SonataFlow workflows are installed in a namespace separate from the core services, or if the Data Index fails to connect to the PostgreSQL database.
+
+* You have administrator privileges to access the OpenShift cluster.
+
+1. Identify required namespaces.
+2. Retrieve the namespace value where RHDH is running using oc get backstage -A.
+3. Identify the SonataFlow Services Namespace by checking for either a sonataflowclusterplatform or sonataflowplatform instance.
+
+[NOTE]
+----
+By default, the SonataFlow namespace must be the same as the RHDH namespace.
+----
+4. If the workflow is deployed to a namespace outside the core SonataFlow services, configure network policies to permit the necessary inter-namespace traffic.
+
+```
+# Example NetworkPolicy configuration to ingress traffic into the workflow namespace
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-allow-infra-ns-to-workflow-ns
+  # SonataFlow and Workflows are using the RHDH target namespace.
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  podSelector: {}
+  ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            # Allow knative events to be delivered to workflows.
+            kubernetes.io/metadata.name: knative-eventing
+      - namespaceSelector:
+          matchLabels:
+            # Allow auxiliary knative function for workflow (such as m2k-save-transformation)
+            kubernetes.io/metadata.name: knative-serving
+      - namespaceSelector:
+          matchLabels:
+            # Allow communication between the serverless logic operator and the workflow namespace.
+            kubernetes.io/metadata.name: openshift-serverless-logic
+```
+
+5. Add SonataFlowClusterPlatform Custom Resource as shown in the following configuration:
+
+```yaml
+oc create -f - <<EOF
+apiVersion: sonataflow.org/v1alpha08
+kind: SonataFlowClusterPlatform
+metadata:
+  name: cluster-platform
+spec:
+  platformRef:
+    name: sonataflow-platform
+    namespace: $RHDH_NAMESPACE
+```
+
+6. To allow communication between RHDH namespace and the workflow namespace, create the following network policies:
+1. Allow RHDH services to accept traffic from workflows. Create an additional network policy within the RHDH instance namespace as shown in the following configuration::
+
+```yaml
+oc create -f - <<EOF
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-external-workflows-to-rhdh
+  # Namespace where network policies are deployed
+  namespace: $RHDH_NAMESPACE
+spec:
+  podSelector: {}
+  ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            # Allow SonataFlow services to communicate with new/additional workflow namespace.
+            kubernetes.io/metadata.name: $ADDITIONAL_WORKFLOW_NAMESPACE
+```
+
+2. Allow traffic from RHDH, SonataFlow and Knative. Create a network policy within the additional workflow namespace as shown in the following configuration:
+
+```yaml
+oc create -f - <<EOF
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-rhdh-and-knative-to-workflows
+  namespace: $ADDITIONAL_WORKFLOW_NAMESPACE
+spec:
+  podSelector: {}
+  ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            # Allows traffic from pods in the RHDH namespace.
+            kubernetes.io/metadata.name: $RHDH_NAMESPACE
+      - namespaceSelector:
+          matchLabels:
+            # Allows traffic from pods in the Knative Eventing namespace.
+            kubernetes.io/metadata.name: knative-eventing
+      - namespaceSelector:
+          matchLabels:
+            # Allows traffic from pods in the Knative Serving namespace.
+            kubernetes.io/metadata.name: knative-serving
+```
+
+7. (Optional) Create an allow-intra-namespace policy in the workflow namespace to enable unrestricted communication among all pods within that namespace.
+8. If workflow persistence is required, perform the following configuration steps:
+1. Create a dedicated PostgreSQL Secret containing database credentials within the workflow namespace as shown in the following configuration:
+
+```yaml
+oc get secret sonataflow-psql-postgresql -n <your_namespace> -o yaml > secret.yaml
+sed -i '/namespace: <your_namespace>/d' secret.yaml
+oc apply -f secret.yaml -n $ADDITIONAL_NAMESPACE
+```
+
+2. Configure the workflow serviceRef property to correctly reference the PostgreSQL service namespace as shown in the following configuration:
+
+```yaml
+apiVersion: sonataflow.org/v1alpha08
+kind: SonataFlow
+  ...
+spec:
+  ...
+  persistence:
+    postgresql:
+      secretRef:
+        name: sonataflow-psql-postgresql
+        passwordKey: postgres-password
+        userKey: postgres-username
+      serviceRef:
+        databaseName: sonataflow
+        databaseSchema: greeting
+        name: sonataflow-psql-postgresql
+        namespace: $POSTGRESQL_NAMESPACE
+        port: 5432
+```
+
+namespace:: Enter the namespace where the PostgreSQL server is deployed.
+9. If the sonataflow-platform-data-index-service cannot connect to the PostgreSQL database on startup, perform the following diagnostic checks:
+1. Verify that the PostgreSQL Pod has fully transitioned to a running and operational status.
+Allow additional time for database initialization before expecting related service pods (DataIndex, JobService) to establish a connection.
+2. If the PostgreSQL Server operates in a dedicated namespace (for example, outside RHDH), verify that network policies are configured to allow ingress traffic from the SonataFlow services namespace. Network policies might prevent the Data Index and Job Service pods from connecting to the database.
+
+#### Troubleshoot missing workflows
+
+You can perform the following checks to verify the workflow status and connectivity when the deployed workflow is missing from the RHDH Orchestrator UI.
+
+* You have administrator privileges to access the OpenShift cluster where RHDH and SonataFlow services are running.
+
+1. Verify if the workflow uses GitOps profile. The RHDH Orchestrator UI displays only the workflows that use this profile. Make sure the workflow definition and the SonataFlow manifests use the GitOps profile.
+2. Verify that the workflow pod has started and is ready. The readiness of a workflow pod depends on its successful registration with the Data Index. When a workflow initializes, it performs the following actions:
+1. It attempts to create its schema in the database (if persistence is active).
+2. It attempts to register itself to the Data Index. The workflow pod remains in an unready state until it successfully registers to the Data Index.
+
+Check the workflow deployment for additional status and error messages that might be unavailable in the pod log.
+3. Check if the workflow pod can reach the Data Index service. Connect to the workflows pod and send the following GraphQL request to the Data Index:
+
+```
+curl -g -k  -X POST  -H "Content-Type: application/json" \
+                    -d '{"query":"query{ ProcessDefinitions  { id, serviceUrl, endpoint } }"}' \
+                    http://sonataflow-platform-data-index-service.<your_namespace>/graphql
+```
+
+
+Use the Data Index service and namespace as defined in your environment. By default, this is the same namespace where RHDH is installed. If your SonataFlow resources are installed in a separate namespace, use <your_namespace>. Check if the RHDH pod can reach the workflow service by running the following command:
+
+```bash
+curl http://<workflow_service>.<workflow_namespace>/management/processes
+```
+
+4. Connect to the RHDH pod. Verify its connection to the Data Index service and inspect the RHDH pod logs for messages from the Orchestrator plugin.
+
+To inspect the logs, identify the RHDH pod and run the following oc logs command:
+
+```yaml
+oc get pods -n <your_namespace>
+oc logs <rhdh_pod_name> -n <your_namespace>
+```
+
+
+You must find messages indicating it is attempting to fetch workflow information from the Data Index, similar to the following:
+
+```yaml
+{"level":"\u001b[32minfo\u001b[39m","message":"fetchWorkflowInfos() called: http://sonataflow-platform-data-index-service.<your_namespace>","plugin":"orchestrator","service":"backstage","span_id":"fca4ab29f0a7aef9","timestamp":"2025-08-04 17:58:26","trace_flags":"01","trace_id":"5408d4b06373ff8fb34769083ef771dd"}
+```
+
+
+Notice the "plugin":"orchestrator" that can help to filter the messages.
+5. Make sure the Data Index properties are set in the -managed-props ConfigMap of the workflow as shown in the following configuration:
+
+```yaml
+kogito.data-index.health-enabled = true
+kogito.data-index.url = http://sonataflow-platform-data-index-service.<your_namespace>
+...
+mp.messaging.outgoing.kogito-processdefinitions-events.url = http://sonataflow-platform-data-index-service.<your_namespace>/definitions
+mp.messaging.outgoing.kogito-processinstances-events.url = http://sonataflow-platform-data-index-service.<your_namespace>/processes
+```
+
+
+[NOTE]
+----
+The -managed-props ConfigMap is located in the same namespace as the workflow and is generated by the OpenShift Serverless Logic (OSL) Operator.
+----
+
+These properties, along with similar settings for the Job Services, indicate that the (OSL) Operator successfully registered the Data Index service.
+6. Confirm that the workflow is registered in the Data Index database. Connect to the database used by the Data Index and run the following command from the PSQL instance pod:
+
+```bash
+PGPASSWORD=<psql password> psql -h localhost -p 5432 -U < user> -d sonataflow
+```
+
+
+Replace <psql password> and <user> with your database credentials.
+
+Run the following SQL commands to query the registered workflow definitions:
+
+```yaml
+sonataflow=# SET search_path TO "sonataflow-platform-data-index-service";
+sonataflow=# select id, name from definitions;
+```
+
+
+You must see your workflows listed in the query results.
+7. Make sure you have enabled Data Index and Job Service in the SonataFlowPlatform custom resource (CR) as shown in the following configuration:
+
+```yaml
+services:
+    dataIndex:
+      enabled: true
+    jobService:
+      enabled: true
+```
+
+
+If you fail to enable the Data Index and the Job Services in the SonataFlowPlatform custom resource (CR), the Orchestrator plugin fails to fetch the available workflows.
+
+[NOTE]
+----
+You can also manually edit the SonataFlowPlatform CR instance to trigger the re-creation of workflow-related manifests.
+----
+8. Configure role-based access control (RBAC) permissions to ensure workflows are visible in the Orchestrator UI.
+
+[NOTE]
+----
+When the RBAC plugin is enabled, the Orchestrator UI does not display workflows by default. You must explicitly grant read permissions.
+----
+1. Check your RHDH app-config.yaml file to confirm if the RBAC plugin is enabled.
+2. Confirm your user or role has the orchestrator.workflow permission with the read action, or a conditional policy that grants read for that workflow ID.
+3. If this permission is missing, add the following to your RBAC CSV (rbac-policy.csv) file to grant read access to all workflows:
+
+```csv
+p, role:default/workflowUser, orchestrator.workflow, read, allow
+```
+
+
+[NOTE]
+----
+The orchestrator.workflow.<workflow_id> permission is deprecated.
+To allow a role to view only specific workflows, use a conditional policy with the IS_ALLOWED_WORKFLOW_ID rule instead of a per-workflow permission string.
+See Migrate Orchestrator workflow permissions to conditional policies.
+----
+4. Make sure policyFileReload is set to true in your configuration, or restart the RHDH application:
+
+```yaml
+permission:
+  enabled: true
+  rbac:
+    policyFileReload: true
+```
+
+
+* RBAC documentation
+* Orchestrator plugin permissions
+* Migrate Orchestrator workflow permissions to conditional policies
+* Managing authorizations in Developer Hub
+* Configuring the application log level by using the Red Hat Developer Hub Operator
+

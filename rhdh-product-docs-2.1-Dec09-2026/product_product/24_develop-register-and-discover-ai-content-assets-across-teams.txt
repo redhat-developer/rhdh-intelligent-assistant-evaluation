@@ -1,0 +1,469 @@
+# Develop
+
+## Register and discover AI content assets across teams
+
+### Register and discover AI content assets across teams
+
+As a developer, use the AiResource entity kind to register AI content assets that contain AI skills and rules, and to discover assets that other teams publish in the Red Hat Developer Hub (RHDH) Software Catalog.
+
+
+[IMPORTANT]
+----
+Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+If you are a Platform Engineer who wants to publish governed, authoritative AI content assets for your organization, see the governance guidance in the Configure documentation.
+
+* Governance guidance for AiResource entities
+
+### AiResource entity for AI content assets
+
+When you register an AI content asset as an AiResource entity, the asset becomes discoverable in the RHDH Software Catalog alongside Components, APIs, and other entity kinds.
+
+Platform Engineers can publish governed, authoritative AI content assets, and developers can find and adopt those assets by using the same search and filtering that they already use for other catalog entities.
+
+
+[IMPORTANT]
+----
+The AiResource entity is a Developer Preview feature. Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+In RHDH, an AI content asset is a source code repository or an OCI image that contains the skills and rules that AI coding tools and autonomous agents use. Teams that build agentic coding workflows with tools such as Claude Code, GitHub Copilot, and Cursor often keep these assets in isolated repositories or ad hoc bundles. As a result, other teams cannot discover the assets, which leads to duplicated effort and inconsistent AI behavior across the organization.
+
+The AiResource entity is a Backstage Software Catalog entity kind that you can use to register, share, and discover AI content assets in Red Hat Developer Hub (RHDH).
+
+
+[NOTE]
+----
+There is no dedicated user interface for AiResource entities. Entities appear in the Software Catalog like any other kind, and you can filter for them by setting Kind = AiResource.
+----
+
+What an AiResource entity registers
+
+An AiResource entity registers an asset, not the individual skills or rules inside it. The unit of registration is the source repository or OCI image that contains the content, which is analogous to how the Component entity kind registers a source code repository.
+
+The AiResource entity supports two asset location types, which you set in the backstage.io/source-location annotation:
+
+* git:: A source code repository that a developer can browse, for example a repository that contains .claude/skills/ or .cursor/rules/ directories.
+* oci:: An OCI image reference in a container registry, for example oci://quay.io/my-org/skills/pdf-processor:v1.2.0.
+
+What an AiResource entity does not do
+
+The AiResource entity has the following boundaries:
+
+* Individual skills and rules are files and folders within the asset. They are not registered as separate catalog entities.
+* The catalog does not ingest content from OCI images. It records the image reference only.
+* The AiResource entity is catalog-only. Runtime integration with AI agents that consume the assets is not included.
+
+For an OCI image asset, the catalog stores the image reference only. RHDH does not pull, extract, run, or index the content inside the image, and it does not verify that the reference is reachable when the entity is ingested.
+
+* AiResource entity schema reference
+* Registering a source repository AI content asset
+* Registering an OCI image AI content asset
+
+### AI Asset entity model reference
+
+The AI Catalog represents AI assets by using a small set of Backstage Software Catalog entity kinds. Use this reference to understand which entity kind and spec.type value represents each AI asset category, and which annotations each entity requires.
+
+
+[IMPORTANT]
+----
+The AiResource entity is a Developer Preview feature. Developer Preview features are not supported by Red Hat in any way and are not functionally complete or production-ready. Do not use Developer Preview features for production or business-critical workloads. Developer Preview features provide early access to functionality in advance of possible inclusion in a Red Hat product offering. Customers can use these features to test functionality and provide feedback during the development process. Developer Preview features might not have any documentation, are subject to change or removal at any time, and have received limited testing. Red Hat might provide ways to submit feedback on Developer Preview features without an associated SLA.
+For more information about the support scope of Red Hat Developer Preview features, see Developer Preview Support Scope.
+----
+
+The AI Catalog builds on the Backstage Catalog Model Layer to define AI-specific entity kinds. The AiResource entity kind, which already represents AI skills and rules in upstream Backstage, is extended in Red Hat Developer Hub (RHDH) 2.1 to also represent AI agents through the agent value of spec.type. Model servers and Model Context Protocol (MCP) servers are represented by the AiModelServerAPI and API entity kinds.
+
+#### AI asset category-to-entity-kind mapping
+
+The following table maps each AI asset category to the Backstage entity kind, the spec.type value, and the annotation that the AI Catalog requires to classify the entity.
+
+
+
+#### Common AI asset annotations
+
+In addition to the required rhdh.io/ai-asset-category annotation, AI asset entities can set the following optional annotations. The AI Catalog uses these annotations to enrich search, filtering, and the entity detail page.
+
+
+
+#### Example entities
+
+The following examples show one entity for each entity kind. For the complete field reference for the AiResource entity kind, see AiResource entity schema reference.
+
+Example: AiResource entity with spec.type: agent
+
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: developer-assistant
+  title: Developer Assistant Agent
+  description: An AI agent that helps developers with code generation, debugging, and documentation.
+  annotations:
+    rhdh.io/ai-asset-category: agent
+    rhdh.io/ai-asset-version: '3.1.0'
+    rhdh.io/ai-asset-source: internal
+spec:
+  type: agent
+  lifecycle: production
+  owner: team-ai-platform
+  model: openai/vllm-inference/gpt-4.1
+  instructions: An AI agent that helps developers with code generation and debugging.
+  enableRAG: true
+```
+
+
+Example: API entity with spec.type: mcp-server
+
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: github-mcp-server
+  title: GitHub MCP Server
+  description: Model Context Protocol server that provides GitHub repository context.
+  annotations:
+    rhdh.io/ai-asset-category: mcp-server
+spec:
+  type: mcp-server
+  lifecycle: experimental
+  owner: team-integrations
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: GitHub MCP Server
+      version: 0.9.0
+  remotes:
+    - url: https://mcp.example.com/github
+      type: streamable-http
+```
+
+
+Example: AiModelServerAPI entity with spec.type: ai-model-server
+
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiModelServerAPI
+metadata:
+  name: granite-model-server
+  title: Granite Model Server
+  description: Model server that hosts code generation and instruction-following models.
+  annotations:
+    rhdh.io/ai-asset-category: model-server
+spec:
+  type: ai-model-server
+  lifecycle: production
+  owner: team-ml-ops
+  serverType: openai-v1
+  serverUrl: https://granite.example.com/v1
+  requiresApiKey: true
+  models:
+    discoverable: true
+    available:
+      - granite-3-code
+      - granite-3-instruct
+    default: granite-3-instruct
+```
+
+
+#### How the AI Catalog uses the entity model
+
+The How to use this tab, also called the Usage tab, in the AI Catalog user interface sources its content from the annotations and spec fields that are described in this reference. When you set the rhdh.io/ai-asset-category annotation and the corresponding spec.type value, the AI Catalog classifies the entity, applies the correct filters, and renders category-specific usage guidance on the entity detail page. For more information about viewing AI assets in the catalog, see Discovering and viewing AiResource entities.
+
+
+[NOTE]
+----
+The upstream Backstage RFCs that define these AI asset entity kinds, RFC 32062 and RFC 33060, are in draft and are not finalized. The entity model that is documented here reflects the current draft and might change. A future release might supersede these entity kinds and provide a documented migration path.
+----
+
+### AiResource entity schema reference
+
+Use this reference to define an AiResource entity in a catalog-info.yaml file. The asset location is set in the backstage.io/source-location annotation, which supports a source repository URL or an OCI image reference.
+
+
+[NOTE]
+----
+The AiResource entity kind is experimental and its schema might change. Set lifecycle: experimental until the schema stabilizes.
+----
+
+Required fields
+
+
+
+Optional fields
+
+
+
+Accepted location references
+
+The backstage.io/source-location annotation accepts the following forms:
+
+
+
+Example: skill in a source repository
+
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: python-test-writing-skill
+  description: Skill for writing Python unit tests.
+  annotations:
+    backstage.io/source-location: url:https://github.com/my-org/python-test-writing-skill
+spec:
+  type: skill
+  lifecycle: experimental
+  owner: team-platform
+```
+
+
+Example: rule in a source repository
+
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: security-coding-rules
+  description: Organization security rules for AI coding assistants.
+  annotations:
+    backstage.io/source-location: url:https://github.com/my-org/security-coding-rules
+spec:
+  type: rule
+  lifecycle: experimental
+  owner: team-security
+```
+
+
+Example: skill packaged as an OCI image
+
+Use the location-reference form url:oci://&#8230;&#8203;. The url: prefix is required. The catalog stores the image reference only; it does not pull the image.
+
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: pdf-processor-skill
+  description: Skill that extracts and summarizes PDF documents, published as an OCI image.
+  annotations:
+    backstage.io/source-location: url:oci://quay.io/my-org/skills/pdf-processor:v1.2.0
+spec:
+  type: skill
+  lifecycle: experimental
+  owner: team-platform
+```
+
+
+Example: agent in a source repository
+
+Use spec.type: agent to register an AI agent, such as an OpenAI Agent SDK compatible agent.
+
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: developer-assistant
+  description: An AI agent that helps developers with code generation, debugging, and documentation.
+  annotations:
+    backstage.io/source-location: url:https://github.com/my-org/developer-assistant-agent
+spec:
+  type: agent
+  lifecycle: experimental
+  owner: team-ai-platform
+```
+
+
+
+[NOTE]
+----
+You do not need to register agents manually when you use the OGX entity provider. The OGX entity provider generates AiResource entities with spec.type: agent automatically from its configuration. For more information, see Configure the OGX entity provider.
+----
+
+* AI Asset entity model reference
+* Troubleshooting AiResource schema validation errors
+
+### Install the AiResource catalog backend plugin
+
+To catalog AI content assets as AiResource entities, add the AiResource catalog backend module to your dynamic plugins configuration. No additional app-config configuration is required.
+
+* Your RHDH instance is installed and running.
+* The skill and rule kinds also require the upstream Backstage catalog-backend-module-ai-model module. If this module is not already included in your image, add it to your dynamic plugins configuration.
+
+* In your dynamic plugins configuration (for example, dynamic-plugins.yaml), add the AiResource catalog backend module:
+
+```yaml
+includes:
+  - dynamic-plugins.default.yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-catalog-backend-module-ai-resource-extensions:<tag>
+    disabled: false
+```
+
+
+where:
+<tag>:: Enter your RHDH version of Backstage and the plugin version, in the format bs_<backstage-version>__<plugin-version> (note the double underscore delimiter).
+To find these versions, complete the following steps:
+1. Find your Backstage version in the RHDH release notes preface.
+2. Locate the plugin version in the Dynamic Plugins Reference guide.
+For example, for a RHDH version based on Backstage <backstage-version>, use the format bs_<backstage-version>__<plugin-version>.
+
+[TIP]
+----
+To ensure environment stability, use a SHA256 digest instead of a version tag.  See Determining SHA256 Digests.
+----
+
+1. Confirm the plugin is active by checking the RHDH logs for "loaded" status messages.
+2. In the Software Catalog, the Kind drop-down list includes AiResource.
+
+### Register a source repository AI content asset
+
+Register an AI content asset that is stored in a Git source repository by adding a catalog-info.yaml file with kind: AiResource and registering it through the standard catalog self-service flow or a catalog location.
+
+* You have installed and configured the Red Hat Developer Hub instance.
+* You have enabled the AiResource catalog backend plugin. See Install the AiResource catalog backend plugin.
+* You have a Git repository that contains AI content, such as skills or rules.
+* If RBAC is enabled, you have a role with the following permissions: catalog.entity.create, catalog.location.create.
+
+1. In the root directory of the repository that contains your AI content, create a file named catalog-info.yaml:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: _<your_ai_content_asset>_
+  description: _<asset_brief_description>_
+  tags:
+    - ai-rules
+  annotations:
+    backstage.io/source-location: url:_<repository_url>_
+spec:
+  type: skill
+  lifecycle: experimental
+  owner: _<your_team_name>_
+```
+
+2. Set spec.type to skill or rule to match the content of the asset.
+3. Commit the catalog-info.yaml file to the root of your repository.
+4. Register the entity by using one of the following methods:
+* In your Red Hat Developer Hub navigation menu, go to Catalog > Self-service, click Register Existing Component, enter the full URL of the catalog-info.yaml file in your repository, and complete the wizard instructions.
+* Add the location to your app-config file:
+
+```yaml
+catalog:
+  locations:
+    - type: url
+      target: _<repository_url>_/blob/main/catalog-info.yaml
+```
+
+1. The asset is listed in the Software Catalog when you filter by Kind = AiResource.
+2. On the entity detail page, the asset location is shown as a clickable link to the source repository.
+
+### Register an OCI image AI content asset
+
+Register an AI content asset that is packaged as an OCI image by adding a catalog-info.yaml file with kind: AiResource and a backstage.io/source-location annotation that uses the url:oci:// form, and then registering it through the standard catalog self-service flow or a catalog location.
+
+* You have installed and configured the Red Hat Developer Hub instance.
+* You have enabled the AiResource catalog backend plugin. See Install the AiResource catalog backend plugin.
+* You have published your AI content as an OCI image to a container registry, such as Quay.io.
+* You have a repository that you use for catalog configuration, where you can store the catalog-info.yaml file.
+* If RBAC is enabled, you have a role with the following permissions: catalog.entity.create, catalog.location.create.
+
+1. In your catalog configuration repository, create a file named catalog-info.yaml:
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: _<your_ai_content_asset>_
+  description: _<asset_brief_description>_
+  tags:
+    - ai-rules
+  annotations:
+    backstage.io/source-location: url:oci://quay.io/_<your_org>_/_<your_asset>_:_<tag>_
+spec:
+  type: skill
+  lifecycle: experimental
+  owner: _<your_team_name>_
+```
+
+
+[NOTE]
+----
+Use the location-reference form url:oci://&#8230;&#8203;. The url: prefix is required. The catalog records the OCI image reference as-is. RHDH does not pull, extract, or run the image content, and it does not verify that the reference is reachable during ingestion.
+----
+2. Commit the catalog-info.yaml file to your repository.
+3. Register the entity by using one of the following methods:
+* In your Red Hat Developer Hub navigation menu, go to Catalog > Self-service, click Register Existing Component, enter the full URL of the catalog-info.yaml file in your repository, and complete the wizard instructions.
+* Add the location to your app-config file:
+
+```yaml
+catalog:
+  locations:
+    - type: url
+      target: _<repository_url>_/blob/main/catalog-info.yaml
+```
+
+1. The asset is listed in the Software Catalog when you filter by Kind = AiResource.
+2. On the entity detail page, the asset location is shown as the OCI image reference.
+
+### Register AiResource entities with Developer Hub Intelligent Assistant and MCP
+
+If Developer Hub Intelligent Assistant and the Model Context Protocol (MCP) actions for RHDH are available, you can ask Developer Hub Intelligent Assistant to register an AiResource entity in the catalog. Developer Hub Intelligent Assistant uses the MCP catalog register action to add the entity.
+
+* Red Hat Developer Hub Intelligent Assistant is enabled and configured in your RHDH instance.
+* The Model Context Protocol catalog tools are enabled.
+* You have a catalog-info.yaml file with kind: AiResource that is accessible by URL.
+
+1. In Developer Hub Intelligent Assistant, ask the assistant to register the asset and provide the URL of the catalog-info.yaml file. For example: Register the AI content asset at <url>.
+2. Confirm the action when Developer Hub Intelligent Assistant prompts you.
+
+* The AiResource entity appears in the Software Catalog and in the search results.
+
+* link:Interacting with Model Context Protocol tools for Red Hat Developer Hub
+* link:Interacting with Red Hat Developer Hub Intelligent Assistant
+
+### Discover and view AiResource entities
+
+Discover registered AI content assets by filtering the Software Catalog by kind or by using global search, and view the full asset metadata on the entity detail page.
+
+* You are logged in to the RHDH instance.
+* At least one AiResource entity is registered in the catalog.
+
+1. List all AI content assets by clicking Catalog in your Red Hat Developer Hub navigation menu, click the Kind drop-down list, and select AiResource.
+
+The catalog lists each AiResource entity with its name, asset type, owner, description, and asset location.
+2. Optional: To find a specific asset, enter a term that appears in the asset name, description, or tags in the global search field, such as python, security, or test-writing.
+
+Matching AiResource entities appear in the search results alongside other entity kinds.
+3. Click the name of an AiResource entity to open its detail page.
+4. On the entity detail page, review the asset metadata, including the asset type, owner, description, and links.
+5. Optional: To open the source repository or view the OCI image reference, click the asset location link.
+6. Optional: If the entity has a backstage.io/techdocs-ref annotation, click the Docs tab to view the linked documentation in the TechDocs viewer.
+7. Optional: View the relationships graph on the entity detail page to see how the asset relates to other catalog entities.
+
+* You can locate a registered AiResource entity by both the Kind filter and global search, and open its detail page.
+
+### Troubleshoot AiResource schema validation errors
+
+When RHDH ingests an AiResource entity, the catalog processor validates the entity against the schema. If a required field is missing or a field value is invalid, ingestion fails and the catalog reports an actionable error that identifies the field to correct.
+
+A valid entity that contains all required fields is accepted and indexed without errors. The following table lists common validation problems and how to resolve them.
+
+
+
+
+[NOTE]
+----
+The exact wording of validation messages is determined by the catalog processor. Messages are human-readable and identify the specific field so that you can correct the entity without inspecting source code.
+----
+
+* AiResource entity schema reference
+

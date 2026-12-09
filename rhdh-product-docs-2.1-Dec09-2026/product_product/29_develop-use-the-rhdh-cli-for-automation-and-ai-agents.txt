@@ -1,0 +1,191 @@
+# Develop
+
+## Use the RHDH CLI for automation and AI agents
+
+### rhdh-cli for automation and AI agents
+
+rhdh-cli is a command-line interface (CLI) that provides terminal access to Red Hat Developer Hub (RHDH) catalog, scaffolder, and TechDocs operations to automate repeatable tasks without using the web UI.
+
+The intent-based catalog, api, search, docs, and template commands can return structured JSON output with the --output json flag, and commands set a nonzero exit code on failure. As a result, you can call rhdh-cli from scripts, continuous integration pipelines, and AI agents that run operations on your instance.
+
+You can use rhdh-cli to complete the following tasks:
+
+* List, inspect, validate, and register catalog entities and APIs.
+* Search the catalog, software templates, and TechDocs from one command.
+* Run and dry-run software templates to scaffold new components.
+* Trigger and read TechDocs builds and coverage.
+* Discover and run the actions that your installed plugins expose.
+
+You can query and manage RHDH through Backstage actions using command groups in intent-based workflows. Additional commands for tasks such as plugin development and packaging are documented separately.
+
+The CLI authenticates against each instance separately, enabling you to target several RHDH instances from the same workstation and switch between them as needed.
+
+### Install rhdh-cli to run operations from your terminal
+
+To run Red Hat Developer Hub (RHDH) operations from your terminal, install rhdh-cli, the command-line interface (CLI) for RHDH, from the npm registry.
+
+* You have installed Node.js and the npm package manager.
+* Your workstation can reach the public npm registry.
+
+* Install rhdh-cli globally:
+
+```terminal
+$ npm install -g @red-hat-developer-hub/cli
+```
+
+
+To run the CLI without a global installation, prefix each command with npx @red-hat-developer-hub/cli instead.
+
+* Confirm that the CLI is available:
+
+```terminal
+$ rhdh-cli --help
+```
+
+
+### Configure Red Hat Developer Hub to authenticate rhdh-cli
+
+To sign in to a Red Hat Developer Hub instance from rhdh-cli, enable the authentication plugin. The CLI uses OAuth2 flows to obtain and refresh tokens.
+
+
+[IMPORTANT]
+----
+Old front-end system (OFS) configuration examples do not apply to Red Hat Developer Hub 2.1, and direct replacements might not exist for every option. In Red Hat Developer Hub 2.1, the new front-end system removes the previous dynamicPlugins.frontend configuration. The plugin provides the /oauth2/* route for the consent flow through extension blueprints, so you do not wire it manually.
+For documented configuration changes, see Configuration key mapping from old to new front-end system. If you develop custom plugins, see Migrate custom plugins to ensure compatibility after upgrade.
+----
+
+* You are running Red Hat Developer Hub (RHDH) 2.1 or later.
+* You have installed rhdh-cli 2.0.9 or later.
+* You have administrative access to the RHDH configuration.
+* You can install dynamic plugins on your instance.
+
+1. Install the backstage-plugin-auth front-end plugin as a dynamic plugin so that your instance can serve the OAuth2 consent page. Add the following entry to your dynamic-plugins.yaml file:
+
+[NOTE]
+----
+The plugin image tag in the following example is published for Red Hat Developer Hub 2.1 and built against Backstage 1.54.9. For any new RHDH release, use a plugin image built for that release's Backstage version.
+----
+
+```yaml
+plugins:
+  - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-auth:bs_1.54.9__0.1.11'
+    enabled: true
+```
+
+
+The plugin provides the /oauth2/* consent route that the sign-in flow requires through extension blueprints, so you do not wire it manually.
+
+For more information about installing dynamic plugins, see Installing and viewing plugins in Red Hat Developer Hub.
+2. In your app-config file, enable the OAuth2 client ID metadata documents and refresh token flows that the CLI requires:
+
+```yaml
+auth:
+  clientIdMetadataDocuments:
+    enabled: true
+  experimentalRefreshToken:
+    enabled: true
+```
+
+
+[NOTE]
+----
+The clientIdMetadataDocuments key applies to Backstage 1.53 and later, which Red Hat Developer Hub 2.1 uses. On earlier versions, use experimentalClientIdMetadataDocuments, which remains available as a deprecated alias in later releases.
+----
+3. Save the file and restart your instance to apply the configuration.
+
+* Sign in from the CLI as described in Authenticate and register action sources. A successful login confirms that RHDH accepts the CLI authentication flows.
+
+### Authenticate and register action sources to run commands on an instance
+
+To run commands against a Red Hat Developer Hub (RHDH) instance, sign in with rhdh-cli and register the plugin action sources for the command-line interface (CLI) to use.
+
+The CLI stores credentials and registered action sources per instance. Repeat these steps for each target instance.
+
+* You are running Red Hat Developer Hub (RHDH) 2.1 or later.
+* You have installed rhdh-cli 2.0.9 or later.
+* You have configured your instance to support the CLI authentication flows.
+* You have the back-end URL of your RHDH instance.
+
+1. Sign in to your instance:
+
+```terminal
+$ rhdh-cli auth login --backend-url https://rhdh.example.com
+```
+
+
+Complete the OAuth2 consent flow in your browser when prompted.
+2. Confirm the active instance:
+
+```terminal
+$ rhdh-cli auth show
+```
+
+3. Register each plugin action source that you want to use. For example, to register the catalog, scaffolder, search, and authentication sources, run:
+
+```terminal
+$ rhdh-cli actions sources add catalog
+$ rhdh-cli actions sources add scaffolder
+$ rhdh-cli actions sources add search
+$ rhdh-cli actions sources add auth
+```
+
+
+Register additional sources, such as notifications, only after you install the corresponding plugins on your instance.
+
+* List the registered action sources:
+
+```terminal
+$ rhdh-cli actions sources list
+```
+
+
+### rhdh-cli command groups for RHDH task automation
+
+rhdh-cli groups the commands used in intent-based workflows by plugin area to list and act on Red Hat Developer Hub (RHDH) catalog entities, APIs, software templates, TechDocs, and plugin actions from one tool.
+
+The following table lists the command groups used in intent-based workflows. rhdh-cli also provides other commands, such as plugin development and packaging commands, that are outside the scope of this reference.
+
+
+
+
+[NOTE]
+----
+The docs list, docs get, and docs coverage commands require the techdocs-mcp-extras plugin. Install it as a dynamic plugin, and then register it as an action source with rhdh-cli actions sources add techdocs-mcp-extras:
+
+```yaml
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-techdocs-mcp-extras:bs_1.54.6__0.2.6
+    disabled: false
+```
+
+The docs search command additionally requires the TechDocs search backend plugin, search-backend-module-techdocs:
+
+```yaml
+plugins:
+  - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-search-backend-module-techdocs:bs_1.54.6__0.4.17'
+    disabled: false
+```
+
+----
+
+The following flags are available on every command:
+
+--help:: Displays command usage and options.
+--instance <name>:: Targets a specific authenticated instance.
+
+The intent-based catalog, api, search, docs, and template commands also support the following flag:
+
+--output json:: Returns structured JSON for automation.
+
+The following flags are available on list and query commands, such as catalog list:
+
+--limit <n>:: Restricts the number of results.
+--filter <key=value>:: Applies a query predicate. Repeat the flag to combine predicates.
+--fields <list>:: Selects the fields to include in the output.
+
+Commands return an exit code of 0 on success and a nonzero exit code on failure.
+
+For the complete list of commands and options, run rhdh-cli --help, or append --help to any command. For more information, see the intent-based CLI reference in the rhdh-cli repository.
+
+# Configure
+
